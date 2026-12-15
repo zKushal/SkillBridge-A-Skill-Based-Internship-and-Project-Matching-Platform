@@ -29,6 +29,14 @@ async def read_upload(upload: UploadFile, max_bytes: int = 25 * 1024 * 1024) -> 
     return data
 
 
+# Top-level folders inside the private data directory (UPLOAD_DIR). Keys are generated server-side only.
+_FOLDER = {
+    FileKind.RESUME: "resumes",
+    FileKind.ORG_DOCUMENT: "organization_documents",
+    FileKind.OPPORTUNITY_IMAGE: "opportunity_images",
+}
+
+
 def store_bytes(
     db: Session,
     *,
@@ -41,7 +49,7 @@ def store_bytes(
 ) -> StoredFile:
     ext, ctype = validate_upload(filename, data, allowed)
     now = datetime.now(timezone.utc)
-    key = f"{kind.value}/{now:%Y/%m}/{uuid.uuid4().hex}.{ext}"
+    key = f"{_FOLDER.get(kind, 'uploads')}/{kind.value}/{now:%Y/%m}/{uuid.uuid4().hex}.{ext}"
     storage = get_storage()
     storage.save(key, data)
     thumb_key = None

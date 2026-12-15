@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GraduationCap } from "lucide-react";
 import { homeFor, useMe } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { MaintenanceBanner, SupportEmail } from "@/lib/public-settings";
 
 export function Logo() {
   return (
@@ -17,6 +18,7 @@ export function SiteHeader() {
   const { data: me } = useMe();
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <MaintenanceBanner />
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
         <Logo />
         <nav className="hidden gap-5 text-sm font-medium text-slate-600 md:flex" aria-label="Site">
@@ -47,6 +49,7 @@ export function SiteFooter() {
         <div className="flex gap-4">
           <Link href="/privacy" className="hover:text-slate-800">Privacy</Link>
           <Link href="/terms" className="hover:text-slate-800">Terms</Link>
+          <SupportEmail />
         </div>
       </div>
     </footer>

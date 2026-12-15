@@ -1,0 +1,3 @@
+# Optional semantic-similarity model. Install torch first from the CPU index (see Dockerfile).
+# Without these packages the platform still works: matching falls back to exact, alias and related-skill matching.
+sentence-transformers>=3.0

@@ -220,6 +220,8 @@ def withdraw(app_id: uuid.UUID, data: WithdrawIn, user: StudentUser, db: DB):
         raise NotFound("Application")
     if a.status not in WITHDRAWABLE:
         raise BadRequest(f"An application with status '{a.status.value}' cannot be withdrawn", "invalid_state")
+    if not opp_svc.setting(db, "application_withdrawal_allowed", True):
+        raise BadRequest("Withdrawing applications is currently disabled by the platform administrators", "withdrawal_disabled")
     _history(db, a, AS.WITHDRAWN, user.id, data.reason)
     a.withdrawn_at, a.withdraw_reason = opp_svc.now(), data.reason
     for i in db.scalars(select(Interview).where(Interview.application_id == a.id, Interview.status.in_(["scheduled", "confirmed"]))):

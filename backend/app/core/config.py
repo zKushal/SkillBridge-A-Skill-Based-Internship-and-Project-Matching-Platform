@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     EMAIL_MAX_RETRIES: int = 5
 
     STORAGE_BACKEND: str = "local"
-    UPLOAD_DIR: str = "../data/uploads"
+    UPLOAD_DIR: str = "../data"  # private file root: uploads/, resumes/, organization_documents/, opportunity_images/
     MAX_UPLOAD_MB: int = 10
     MAX_IMAGE_MB: int = 5
 

@@ -1,0 +1,118 @@
+# SkillBridge local stack. Start with start.bat (Windows) or scripts/start.sh (macOS/Linux).
+# Secrets come from .env (created from .env.example by the start script; never commit it).
+name: skillbridge
+
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:-local}
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+  BACKEND_URL: ${BACKEND_URL:-http://localhost:8000}
+  CORS_ORIGINS: ${FRONTEND_URL:-http://localhost:3000}
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-skillbridge}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-skillbridge}
+  REDIS_URL: redis://redis:6379/0
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_TLS: ${SMTP_TLS:-false}
+  EMAIL_FROM: ${EMAIL_FROM:-SkillBridge <no-reply@skillbridge.local>}
+  JWT_SECRET_OR_SESSION_SECRET: ${JWT_SECRET_OR_SESSION_SECRET:?set JWT_SECRET_OR_SESSION_SECRET in .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  UPLOAD_DIR: /data
+  MODEL_CACHE_DIR: /models
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+  EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-true}
+  LLM_PROVIDER: ${LLM_PROVIDER:-none}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+  BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+  BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Platform Administrator}
+
+x-backend: &backend
+  build:
+    context: ./backend
+    args:
+      INSTALL_ML: ${INSTALL_ML:-true}
+  image: skillbridge-backend:local
+  environment: *backend-env
+  volumes:
+    - ./data:/data
+    - ./ai_models:/models
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-skillbridge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-skillbridge}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"   # web UI: http://localhost:8025 (SMTP 1025 stays internal)
+    environment:
+      MP_MAX_MESSAGES: 5000
+    restart: unless-stopped
+
+  backend:
+    <<: *backend
+    ports:
+      - "127.0.0.1:8000:8000"   # API + docs at http://localhost:8000/docs
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "-l", "info", "--concurrency", "2"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.tasks.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "app.tasks.celery_app", "beat", "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://backend:8000
+    image: skillbridge-frontend:local
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

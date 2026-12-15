@@ -113,3 +113,25 @@ def test_visibility_and_preferences(api, outbox):
                                                           "preferred_locations": ["Kathmandu"]})
     assert r.status_code == 200 and r.json()["opportunity_types"] == ["internship"]
     assert api.put("/student-profiles/me/preferences", json={"opportunity_types": ["astronaut"]}).status_code == 422
+
+
+def test_docx_resume_is_parsed_into_suggestions(api, outbox):
+    import io
+
+    from docx import Document
+
+    register_student(api, outbox)
+    doc = Document()
+    doc.add_heading("Fictional Candidate", 0)
+    doc.add_paragraph("Skills: Python, React.js, SQL, Git")
+    doc.add_paragraph("Education: Bachelor of Computer Engineering, Kathmandu University, 2020 - 2024")
+    buf = io.BytesIO()
+    doc.save(buf)
+    r = api.c.post("/api/v1/resumes", files={"file": ("cv.docx", buf.getvalue(),
+                   "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}, headers=api._h())
+    assert r.status_code == 201, r.text
+    res = next(x for x in api.get("/resumes").json() if x["id"] == r.json()["id"])
+    assert res["parse_status"] in ("done", "partial"), res
+    names = {s["name"] for s in res["parsed_data"]["skills"]}
+    assert {"Python", "React", "SQL", "Git"} <= names  # React.js normalized to React
+    assert api.get("/skills/me").json() == []  # nothing added without approval

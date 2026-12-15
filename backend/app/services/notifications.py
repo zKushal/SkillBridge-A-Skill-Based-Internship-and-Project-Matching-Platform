@@ -12,7 +12,10 @@ from app.services.email import queue_email
 def get_prefs(db: Session, user_id: uuid.UUID) -> NotificationPreference:
     p = db.scalar(select(NotificationPreference).where(NotificationPreference.user_id == user_id))
     if not p:
-        p = NotificationPreference(user_id=user_id)
+        from app.services.opportunities import setting
+
+        default_min = int(setting(db, "default_match_notify_threshold", 40))
+        p = NotificationPreference(user_id=user_id, min_match_score=default_min)
         db.add(p)
         db.flush()
     return p

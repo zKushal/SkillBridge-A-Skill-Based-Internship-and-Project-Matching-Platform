@@ -7,6 +7,7 @@ import { Bell, LogOut, Menu, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { homeFor, useLogout, useMe } from "@/lib/auth";
+import { MaintenanceBanner } from "@/lib/public-settings";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/misc";
@@ -80,6 +81,7 @@ export function AppShell({ role, nav, children, notificationsHref, headerSlot }:
             <Button size="sm" variant="outline" loading={resend.isPending} onClick={() => resend.mutate()}>Resend email</Button>
           </div>
         )}
+        <MaintenanceBanner />
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">{children}</main>
       </div>
     </div>

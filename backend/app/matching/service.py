@@ -372,6 +372,18 @@ def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: Mat
     matched = ", ".join(m["skill"] for m in result.matched_skills[:6])
     missing = ", ".join(m["skill"] for m in result.missing_skills[:6])
     instant = prefs.frequency == "instant"
+    if instant and prefs.email_enabled:
+        # Cap instant match emails per student per day (admin setting); further matches still appear in the app.
+        from datetime import datetime, timedelta, timezone
+
+        from app.services.opportunities import setting
+
+        cap = int(setting(db, "max_daily_match_emails", 20))
+        sent_today = db.scalar(select(func.count()).select_from(MatchNotificationHistory).where(
+            MatchNotificationHistory.student_id == result.student_id, MatchNotificationHistory.channel == "email",
+            MatchNotificationHistory.created_at >= datetime.now(timezone.utc) - timedelta(days=1))) or 0
+        if sent_today >= cap:
+            instant = False
     n = notify(
         db, user, category="match", title=f"New match: {opp.title} ({result.total_score:.0f}%)",
         body=f"{opp.organization.name} published an opportunity that matches your skills. Matched: {matched or 'none'}.",
