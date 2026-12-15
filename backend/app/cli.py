@@ -139,7 +139,7 @@ def cmd_demo_data(args) -> int:
             add_role(db, u, role)
             return u
 
-        if args.orgs or args.students or args.jobs:
+        if args.orgs or args.students or args.jobs or args.per_type:
             return _bulk_demo(db, args, password, now, mk_user)
         if db.scalar(select(User.id).where(User.is_demo.is_(True)).limit(1)):
             print("Demo data already present. Run remove-demo-data first to recreate it.")
@@ -223,11 +223,11 @@ def _bulk_demo(db, args, password, now, mk_user) -> int:
     from app.services.opportunities import refresh_search_vector
     from app.services.skills import resolve_or_create
 
-    if args.orgs < 0 or args.students < 0 or args.jobs < 0:
-        print("--orgs, --students and --jobs must be zero or more.")
+    if args.orgs < 0 or args.students < 0 or args.jobs < 0 or args.per_type < 0:
+        print("--orgs, --students, --jobs and --per-type must be zero or more.")
         return 1
     if (args.orgs or args.students) and db.scalar(select(User.id).where(User.is_demo.is_(True)).limit(1)):
-        print("Demo data already present. Run remove-demo-data first, or pass only --jobs to add jobs to it.")
+        print("Demo data already present. Run remove-demo-data first, or pass only --jobs / --per-type to add listings to it.")
         return 0
     rng = random.Random(args.seed)
     skill_cache: dict[str, object] = {}
@@ -288,16 +288,32 @@ def _bulk_demo(db, args, password, now, mk_user) -> int:
         for n, prof in spec["skills"].items():
             db.add(UserSkill(user_id=u.id, skill_id=skill(n).id, entered_name=n, proficiency=prof))
     db.flush()
+    from app.services.demo_bulk import PROJECT_TYPES
+
+    types = [t.strip() for t in (args.types or ",".join(PROJECT_TYPES)).split(",") if t.strip()]
+    unknown = [t for t in types if t not in PROJECT_TYPES]
+    if unknown:
+        db.rollback()
+        print(f"Unknown --types {', '.join(unknown)}. Choose from: {', '.join(PROJECT_TYPES)}")
+        return 1
     jobs = _add_jobs(db, args.jobs, rng, now, skill) if args.jobs else []
-    if args.jobs and not jobs:
+    per_type: dict[str, int] = {}
+    listing_ids: list = []
+    if args.per_type:
+        for t in types:
+            ids = _add_jobs(db, args.per_type, rng, now, skill, kind=t)
+            per_type[t] = len(ids)
+            listing_ids += ids
+    if (args.jobs or args.per_type) and not (jobs or any(per_type.values())):
         db.rollback()
         print("No demo organizations to add jobs to. Create them first with --orgs.")
         return 1
     db.commit()
 
-    total = _match_quietly(db, created + jobs)
+    total = _match_quietly(db, created + jobs + listing_ids)
     print(f"Sample data created: {args.orgs} verified organization(s) with {len(created)} internship(s), "
-          f"{len(jobs)} additional job(s), {args.students} student(s) with skills. Match scores computed: {total}.")
+          f"{len(jobs)} additional job(s), " + "".join(f"{v} {k.replace('_', ' ')} listing(s), " for k, v in per_type.items())
+          + f"{args.students} student(s) with skills. Match scores computed: {total}.")
     if args.orgs or args.students:
         print(f"Logins use the password: {password}")
     if args.orgs:
@@ -328,11 +344,12 @@ def _match_quietly(db, opp_ids) -> int:
     return total
 
 
-def _add_jobs(db, n, rng, now, skill) -> list:
-    """Create n published jobs spread round-robin over the existing demo organizations. Returns their ids."""
+def _add_jobs(db, n, rng, now, skill, kind: str | None = None) -> list:
+    """Create n published listings spread round-robin over the existing demo organizations. Returns their ids.
+    kind=None makes jobs of mixed types; otherwise every listing has that opportunity type (projects, hackathons...)."""
     from app.models import Opportunity, OpportunitySkill, Organization, OrganizationMember
     from app.models.enums import OpportunityStatus
-    from app.services.demo_bulk import job_spec
+    from app.services.demo_bulk import job_spec, project_spec
     from app.services.opportunities import refresh_search_vector
 
     orgs = db.execute(
@@ -345,26 +362,27 @@ def _add_jobs(db, n, rng, now, skill) -> list:
     start = db.scalar(select(func.count(Opportunity.id)).where(Opportunity.is_demo.is_(True))) or 0
     ids = []
     for j in range(n):
-        org, owner_id = orgs[j % len(orgs)]
-        js = job_spec(rng, org.industry)
+        org, owner_id = orgs[(start + j) % len(orgs)]
+        js = project_spec(rng, org.industry, kind, org.city) if kind else job_spec(rng, org.industry)
         o = Opportunity(
             organization_id=org.id, created_by=owner_id, title=js["title"], opportunity_type=js["type"],
-            short_description=f"{js['title']} at {org.name}, {org.city}.",
-            description=(f"{org.name} is hiring a {js['title'].lower()} for its {js['role'].industry.lower()} team in "
-                         f"{org.city}. {js['blurb']}"),
+            short_description=f"{js['title']} with {org.name}, {org.city}." if kind else f"{js['title']} at {org.name}, {org.city}.",
+            description=js.get("description", "").format(org=org.name, city=org.city) or (
+                f"{org.name} is hiring a {js['title'].lower()} for its {js['role'].industry.lower()} team in "
+                f"{org.city}. {js['blurb']}"),
             requirements="Required: " + ", ".join(js["role"].required) + ". Preferred: " + ", ".join(js["role"].preferred) + ".",
             experience_level=js["experience"], compensation=js["compensation"], compensation_min=js["pay_min"],
             compensation_max=js["pay_max"], currency="NPR" if js["pay_min"] else None, pay_frequency=js["frequency"],
             duration=js["duration"], duration_months=js["duration_months"], work_arrangement=js["arrangement"],
-            location=f"{org.city}, Nepal", city=org.city, country="Nepal", vacancies=rng.randint(1, 4),
+            location=f"{org.city}, Nepal", city=org.city, country="Nepal", vacancies=js.get("vacancies") or rng.randint(1, 4),
             contact_email=org.official_email, application_deadline=now + timedelta(days=rng.randint(20, 90)),
             status=OpportunityStatus.PUBLISHED, published_at=now - timedelta(hours=(start + j) % 720), is_demo=True)
         db.add(o)
         db.flush()
-        for kind, names in (("required", js["role"].required), ("preferred", js["role"].preferred)):
+        for req_kind, names in (("required", js["role"].required), ("preferred", js["role"].preferred)):
             for name in names:
-                db.add(OpportunitySkill(opportunity_id=o.id, skill_id=skill(name).id, kind=kind,
-                                        importance=4 if kind == "required" else 2))
+                db.add(OpportunitySkill(opportunity_id=o.id, skill_id=skill(name).id, kind=req_kind,
+                                        importance=4 if req_kind == "required" else 2))
         db.flush()
         refresh_search_vector(db, o.id)
         ids.append(o.id)
@@ -421,6 +439,10 @@ def main(argv=None) -> int:
     dd.add_argument("--students", type=int, default=0, help="Generate this many demo students with skills")
     dd.add_argument("--jobs", type=int, default=0,
                     help="Add this many published jobs spread over the demo organizations (works on existing demo data)")
+    dd.add_argument("--per-type", type=int, default=0,
+                    help="Add this many published listings of each project/event type (see --types)")
+    dd.add_argument("--types", help="Comma-separated types for --per-type (default: research_project, software_project, "
+                                    "open_source, hackathon, competition, collaborative_project)")
     dd.add_argument("--seed", type=int, default=2026, help="Random seed for the generated data (default 2026)")
     sub.add_parser("remove-demo-data", help="Delete demo data")
     sub.add_parser("init-model", help="Download/load the embedding model")

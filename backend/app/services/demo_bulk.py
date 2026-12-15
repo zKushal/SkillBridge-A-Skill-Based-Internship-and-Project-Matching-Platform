@@ -172,3 +172,94 @@ def job_spec(rng: random.Random, industry: str | None) -> dict:
         "arrangement": "remote" if typ == "remote_job" else rng.choice(["onsite", "hybrid", "remote"]),
         "blurb": rng.choice(BLURBS),
     }
+
+
+# Project and event listings (--per-type). Each type has title patterns, description, pay and duration.
+PROJECT_TYPES = ["research_project", "software_project", "open_source", "hackathon", "competition", "collaborative_project"]
+AREAS = {
+    "Software": "Web Platforms", "Artificial Intelligence": "Machine Learning", "Data and Analytics": "Data Analytics",
+    "Mobile": "Mobile Apps", "Design": "User Experience", "Software Testing": "Software Quality",
+    "Cloud and DevOps": "Cloud Infrastructure", "Cyber Security": "Cybersecurity", "Networking": "Network Systems",
+    "Marketing": "Digital Marketing",
+}
+THEMES = ["Agriculture", "Healthcare", "Education", "Tourism", "Disaster Response", "Public Transport", "Local Languages",
+          "Small Businesses", "Clean Energy", "Water Management", "Financial Inclusion", "Air Quality"]
+APPS = ["Clinic Appointment System", "School Management Portal", "Farmers' Market App", "Trekking Route Planner",
+        "Bus Tracking App", "Library Catalogue", "Blood Donor Network", "Event Ticketing Platform", "Expense Tracker",
+        "Job Board for Graduates", "Hotel Booking System", "Online Learning Portal", "Ride Sharing App",
+        "Inventory Manager for Shops", "Volunteer Coordination App", "Recipe Sharing Site", "Weather Alert Service",
+        "Community Health Dashboard", "Digital Attendance System", "Second-hand Book Exchange"]
+OSS = ["Nepali Language Toolkit", "Offline Maps Library", "Accessible UI Component Kit", "Open Data Portal",
+       "Devanagari OCR Engine", "Earthquake Alert SDK", "Open Health Records", "Bikram Sambat Date Library",
+       "Mobile Payments SDK", "Open Agriculture Sensor Hub", "Static Site Generator", "Translation Memory Server"]
+EVENT_ORDINALS = ["Spring", "Summer", "Autumn", "Winter"]
+
+
+def project_spec(rng: random.Random, industry: str | None, kind: str, city: str | None) -> dict:
+    same = [r for r in ROLES if r.industry == industry]
+    role = rng.choice(same) if same and rng.random() < 0.6 else rng.choice(ROLES)
+    area = AREAS.get(role.industry, "Technology")
+    theme, app = rng.choice(THEMES), rng.choice(APPS)
+    city = city or "Kathmandu"
+    spec = {"role": role, "type": kind, "experience": "none", "arrangement": rng.choice(["onsite", "hybrid", "remote"]),
+            "blurb": "", "frequency": None, "pay_min": None, "pay_max": None, "compensation": "unpaid"}
+    if kind == "research_project":
+        months = rng.choice([3, 4, 6])
+        spec.update(
+            title=rng.choice([f"Research Project: {area} for {theme}", f"{area} Research Assistant ({theme})",
+                              f"Research on {area} in {theme}"]),
+            description=("{org} is running a research project on " + f"{area.lower()} for {theme.lower()}. "
+                         "Students will review literature, collect and analyse data, build prototypes and co-author "
+                         "a short report with the research team in {city}."),
+            compensation="paid", pay_min=round(rng.randint(8000, 20000), -3), frequency="monthly",
+            duration=f"{months} months", duration_months=months)
+    elif kind == "software_project":
+        months = rng.choice([2, 3, 4])
+        spec.update(
+            title=rng.choice([f"Software Project: {app}", f"Build a {app}", f"{app} Development Project"]),
+            description=("{org} is looking for students to build a " + f"{app.lower()}. "
+                         f"You will work with {', '.join(role.required)} to design, build and test the product, "
+                         "with weekly reviews from our engineers."),
+            compensation=rng.choice(["paid", "unpaid", "negotiable"]), duration=f"{months} months", duration_months=months)
+        if spec["compensation"] == "paid":
+            spec.update(pay_min=round(rng.randint(10000, 40000), -3), frequency="one_time")
+    elif kind == "open_source":
+        project = rng.choice(OSS)
+        spec.update(
+            title=rng.choice([f"Open Source Contributor: {project}", f"Contribute to {project}",
+                              f"{project}: Open Source Mentorship"]),
+            description=("{org} maintains " + f"{project}, an open source project. Contributors fix issues, write "
+                         "documentation and tests, and add features under the guidance of maintainers. "
+                         "Great for building a public portfolio."),
+            arrangement="remote", duration="Ongoing", duration_months=None)
+    elif kind == "hackathon":
+        days = rng.choice([1, 2, 3])
+        spec.update(
+            title=rng.choice([f"{city} {theme} Hackathon 2027", f"{rng.choice(EVENT_ORDINALS)} Hack: {area} for {theme}",
+                              f"{theme} Innovation Hackathon"]),
+            description=("A " + f"{days}-day hackathon hosted by " + "{org} in {city}. " + f"Teams of 2 to 5 build "
+                         f"solutions for {theme.lower()} using {area.lower()}. Mentors, meals and prizes for the top teams."),
+            compensation="performance_based", pay_min=round(rng.randint(25000, 150000), -3), frequency="one_time",
+            arrangement="onsite", duration=f"{days} day{'s' if days > 1 else ''}", duration_months=None,
+            vacancies=rng.choice([40, 60, 80, 100]))
+    elif kind == "competition":
+        spec.update(
+            title=rng.choice([f"{area} Challenge 2027: {theme}", f"National {area} Competition",
+                              f"{theme} Data Challenge", f"{rng.choice(EVENT_ORDINALS)} {area} Contest"]),
+            description=("{org} invites students to compete in a challenge on " + f"{area.lower()} applied to "
+                         f"{theme.lower()}. Submit your solution online; finalists present to a jury of industry experts."),
+            compensation="performance_based", pay_min=round(rng.randint(20000, 100000), -3), frequency="one_time",
+            arrangement="remote", duration="1 month", duration_months=1, vacancies=rng.choice([50, 100, 200]))
+    elif kind == "collaborative_project":
+        months = rng.choice([2, 3, 6])
+        spec.update(
+            title=rng.choice([f"Collaborative Project: {app}", f"Team Project: {area} for {theme}",
+                              f"Join a Student Team: {app}"]),
+            description=("A cross-functional student team, supported by {org}, " + f"is building a {app.lower()}. "
+                         "We need developers, designers and testers; you will collaborate on planning, code and presentations."),
+            duration=f"{months} months", duration_months=months, vacancies=rng.randint(3, 8))
+    else:
+        raise ValueError(f"Unknown project type {kind}")
+    if spec["pay_min"]:
+        spec["pay_max"] = spec["pay_min"] if spec["frequency"] == "one_time" else round(spec["pay_min"] * 1.3, -3)
+    return spec

@@ -34,9 +34,17 @@ def test_bulk_demo_data_created_matched_and_removed(db):
     assert len({o.opportunity_type for o in opps}) > 1
     assert all("demo" not in (o.title + o.description).lower() for o in opps)
 
+    # --per-type adds that many listings of each project/event type
+    assert cli.main(["demo-data", "--per-type", "2", "--types", "hackathon,open_source"]) == 0
+    for t in ("hackathon", "open_source"):
+        rows = db.scalars(select(Opportunity).where(Opportunity.opportunity_type == t)).all()
+        assert len(rows) == 2 and all(r.status == "published" and "demo" not in (r.title + r.description).lower()
+                                      and "{" not in r.description for r in rows)
+    assert cli.main(["demo-data", "--per-type", "1", "--types", "nonsense"]) == 1
+
     # a second run refuses rather than duplicating
     assert cli.main(["demo-data", "--orgs", "6", "--students", "12"]) == 0
-    assert db.scalar(select(func.count(Opportunity.id)).where(Opportunity.is_demo.is_(True))) == 18
+    assert db.scalar(select(func.count(Opportunity.id)).where(Opportunity.is_demo.is_(True))) == 22
     assert db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True))) == 18
 
     assert cli.main(["remove-demo-data"]) == 0

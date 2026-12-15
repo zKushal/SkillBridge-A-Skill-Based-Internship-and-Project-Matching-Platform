@@ -60,6 +60,13 @@ sample organizations, on top of what is already there:
 ```
 docker compose exec backend python -m app.cli demo-data --jobs 1000
 ```
+Add listings of the project and event types (research project, software project, open source, hackathon,
+competition, collaborative project), 250 of each:
+```
+docker compose exec backend python -m app.cli demo-data --per-type 250
+```
+Use `--types hackathon,competition` to pick only some of them.
+
 The data is seeded (`--seed`, default 2026), so the same arguments always give the same records.
 
 Sample records read like real listings but are flagged `is_demo` in the database and can be removed at any time; they are never needed for the app to work.
