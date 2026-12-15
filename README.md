@@ -55,6 +55,11 @@ skills) and students with skills and proficiency levels. Match scores are comput
 docker compose exec backend python -m app.cli demo-data --orgs 50 --students 100 --password "DemoPass123!"
 ```
 Logins are `org01` … `org50` and `student001` … `student100` at `@skillbridge.example.com`, all with that password.
+Add more published jobs (full-time, part-time, remote, internship, training, apprenticeship, freelance) spread over the
+sample organizations, on top of what is already there:
+```
+docker compose exec backend python -m app.cli demo-data --jobs 1000
+```
 The data is seeded (`--seed`, default 2026), so the same arguments always give the same records.
 
 Sample records read like real listings but are flagged `is_demo` in the database and can be removed at any time; they are never needed for the app to work.

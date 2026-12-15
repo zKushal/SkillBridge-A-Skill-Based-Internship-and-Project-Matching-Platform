@@ -127,3 +127,48 @@ def student_specs(n: int, rng: random.Random) -> list[dict]:
             "university": rng.choice(UNIVERSITIES), "degree": rng.choice(DEGREES), "start_year": rng.choice([2021, 2022, 2023, 2024]),
         })
     return out
+
+
+# Extra jobs (--jobs): type, title pattern, experience level, pay range (NPR) and frequency.
+JOB_TYPES = [
+    ("full_time", "{level} {base}", "entry", (35000, 90000), "monthly", None),
+    ("full_time", "{base}", "junior", (45000, 120000), "monthly", None),
+    ("part_time", "Part-time {base}", "entry", (15000, 40000), "monthly", None),
+    ("remote_job", "Remote {base}", "junior", (40000, 110000), "monthly", None),
+    ("internship", "{base} Intern", "none", (8000, 25000), "monthly", 3),
+    ("training", "{base} Trainee", "none", (5000, 15000), "monthly", 6),
+    ("apprenticeship", "{base} Apprentice", "none", (10000, 25000), "monthly", 12),
+    ("freelance", "Freelance {base}", "junior", (20000, 150000), "one_time", 2),
+]
+LEVELS = ["Junior", "Associate", "Graduate"]
+JOB_NAMES = {
+    "Data Science": "Data Scientist", "Machine Learning": "Machine Learning Engineer", "AI Research": "AI Researcher",
+    "UI/UX Design": "UI/UX Designer", "Graphic Design": "Graphic Designer", "Cybersecurity": "Cybersecurity Analyst",
+    "Digital Marketing": "Digital Marketing Executive", "Business Intelligence": "Business Intelligence Analyst",
+    "Test Automation": "Test Automation Engineer", "DevOps": "DevOps Engineer",
+}
+BLURBS = [
+    "You will build and ship features with a small, friendly team and get regular code reviews.",
+    "Day to day you will pair with senior colleagues, write clean, tested code and take part in planning.",
+    "We value curiosity and steady learning; training and mentoring are part of the role.",
+    "You will own small projects end to end, from requirements to release, with support from the team.",
+    "Flexible hours, a learning budget and a clear path to a permanent position for strong performers.",
+]
+
+
+def job_spec(rng: random.Random, industry: str | None) -> dict:
+    same = [r for r in ROLES if r.industry == industry]
+    role = rng.choice(same) if same and rng.random() < 0.6 else rng.choice(ROLES)
+    base = role.title.removesuffix(" Intern")
+    base = JOB_NAMES.get(base, base)
+    typ, pattern, exp, (lo, hi), freq, months = rng.choice(JOB_TYPES)
+    if typ == "internship":
+        pattern = role.title
+    pay_min = round(rng.randint(lo, hi), -3)
+    return {
+        "role": role, "type": typ, "title": pattern.format(level=rng.choice(LEVELS), base=base), "experience": exp,
+        "compensation": "paid", "pay_min": pay_min, "pay_max": round(pay_min * rng.choice([1.2, 1.3, 1.5]), -3),
+        "frequency": freq, "duration": f"{months} months" if months else "Permanent", "duration_months": months,
+        "arrangement": "remote" if typ == "remote_job" else rng.choice(["onsite", "hybrid", "remote"]),
+        "blurb": rng.choice(BLURBS),
+    }
