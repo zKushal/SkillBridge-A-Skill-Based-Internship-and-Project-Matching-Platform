@@ -27,8 +27,16 @@ def test_bulk_demo_data_created_matched_and_removed(db):
     assert db.scalar(select(func.count(Skill.id))) == skills_before
     assert db.scalar(select(func.count(MatchingResult.id))) > 0
 
+    # --jobs alone adds published jobs to the existing demo organizations, with no demo wording
+    assert cli.main(["demo-data", "--jobs", "12"]) == 0
+    opps = db.scalars(select(Opportunity).where(Opportunity.is_demo.is_(True))).all()
+    assert len(opps) == 18 and all(o.status == "published" for o in opps)
+    assert len({o.opportunity_type for o in opps}) > 1
+    assert all("demo" not in (o.title + o.description).lower() for o in opps)
+
     # a second run refuses rather than duplicating
     assert cli.main(["demo-data", "--orgs", "6", "--students", "12"]) == 0
+    assert db.scalar(select(func.count(Opportunity.id)).where(Opportunity.is_demo.is_(True))) == 18
     assert db.scalar(select(func.count(User.id)).where(User.is_demo.is_(True))) == 18
 
     assert cli.main(["remove-demo-data"]) == 0
