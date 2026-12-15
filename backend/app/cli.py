@@ -3,7 +3,7 @@
     python -m app.cli create-admin            # interactive, prompts for name/email/password
     python -m app.cli bootstrap-admin         # one-time, from BOOTSTRAP_ADMIN_* env vars (never resets)
     python -m app.cli seed                    # roles, permissions, skills taxonomy, categories, settings, ideas
-    python -m app.cli demo-data               # optional fictional demo records (clearly marked [DEMO])
+    python -m app.cli demo-data               # optional sample records (flagged is_demo, removable)
     python -m app.cli demo-data --orgs 50 --students 100   # generated volume: 50 orgs/internships, 100 students
     python -m app.cli remove-demo-data        # delete only demo records
     python -m app.cli init-model              # download / load the embedding model into the local cache
@@ -103,11 +103,11 @@ def cmd_seed(args) -> int:
     return 0
 
 
-DEMO_DOMAIN = "demo.skillbridge.example.com"
+DEMO_DOMAIN = "skillbridge.example.com"
 
 
 def cmd_demo_data(args) -> int:
-    """Fictional demonstration data, marked [DEMO] and is_demo=true. Never mixed with real records."""
+    """Sample data flagged is_demo=true, so remove-demo-data deletes exactly these records and nothing real."""
     from app.matching.service import match_opportunity
     from app.models import (
         Opportunity,
@@ -136,7 +136,7 @@ def cmd_demo_data(args) -> int:
             return 0
 
         def mk_user(email, name, role):
-            u = create_user(db, email=f"{email}@{DEMO_DOMAIN}", full_name=f"[DEMO] {name}", password=password,
+            u = create_user(db, email=f"{email}@{DEMO_DOMAIN}", full_name=name, password=password,
                             phone="+977 9800000000", country="Nepal", location="Kathmandu")
             u.status, u.email_verified_at, u.is_demo = AccountStatus.ACTIVE, now, True
             add_role(db, u, role)
@@ -145,24 +145,24 @@ def cmd_demo_data(args) -> int:
         if args.orgs or args.students:
             return _bulk_demo(db, args, password, now, mk_user)
 
-        owner = mk_user("provider", "Demo Recruiter", RoleName.PROVIDER)
-        org = Organization(name="[DEMO] Himalaya Tech Labs", slug="demo-himalaya-tech-labs", org_type="startup",
-                           industry="Software", description="Fictional demonstration organization. Not a real company.",
-                           official_email=f"hr@{DEMO_DOMAIN}", country="Nepal", city="Kathmandu", address="Demo Street 1",
+        owner = mk_user("provider", "Recruiter", RoleName.PROVIDER)
+        org = Organization(name="Himalaya Tech Labs", slug="himalaya-tech-labs", org_type="startup",
+                           industry="Software", description="Software startup in Kathmandu building web and data products.",
+                           official_email=f"hr@{DEMO_DOMAIN}", country="Nepal", city="Kathmandu", address="New Baneshwor, Kathmandu",
                            verification_status=OrgVerificationStatus.VERIFIED, verified_at=now, created_by=owner.id, is_demo=True)
         db.add(org)
         db.flush()
         db.add(OrganizationMember(organization_id=org.id, user_id=owner.id, role="owner"))
         opps = [
-            ("[DEMO] Python Developer Internship", "internship", ["Python", "MySQL", "Basic Programming"], ["Git"], 15000),
-            ("[DEMO] Junior Frontend Developer", "full_time", ["HTML", "CSS", "JavaScript", "React"], ["TypeScript"], 45000),
-            ("[DEMO] Data Analyst Trainee", "training", ["SQL", "Microsoft Excel", "Data Analysis"], ["Python", "Power BI"], 20000),
+            ("Python Developer Internship", "internship", ["Python", "MySQL", "Basic Programming"], ["Git"], 15000),
+            ("Junior Frontend Developer", "full_time", ["HTML", "CSS", "JavaScript", "React"], ["TypeScript"], 45000),
+            ("Data Analyst Trainee", "training", ["SQL", "Microsoft Excel", "Data Analysis"], ["Python", "Power BI"], 20000),
         ]
         created = []
         for title, typ, req, pref, pay in opps:
             o = Opportunity(organization_id=org.id, created_by=owner.id, title=title, opportunity_type=typ,
-                            short_description="Fictional demonstration listing.",
-                            description="This is demonstration data for exploring SkillBridge. It is not a real vacancy.",
+                            short_description=f"{title} at Himalaya Tech Labs, Kathmandu.",
+                            description=f"Himalaya Tech Labs is hiring for the role of {title}. You will work with our engineering team on real product features.",
                             compensation="paid", compensation_min=pay, compensation_max=pay * 1.3, currency="NPR",
                             pay_frequency="monthly", duration="6 months", duration_months=6, work_arrangement="hybrid",
                             location="Kathmandu, Nepal", city="Kathmandu", country="Nepal",
@@ -178,27 +178,27 @@ def cmd_demo_data(args) -> int:
             refresh_search_vector(db, o.id)
             created.append(o.id)
         students = [
-            ("student1", "Asha Demo", {"Python": "intermediate", "MySQL": "intermediate", "HTML": "advanced", "CSS": "intermediate", "Basic Networking": "beginner"}),
-            ("student2", "Bikash Demo", {"JavaScript": "advanced", "React": "intermediate", "HTML": "advanced", "CSS": "advanced", "Git": "intermediate"}),
-            ("student3", "Chandra Demo", {"SQL": "advanced", "Excel": "expert", "Python": "beginner", "Statistics": "intermediate"}),
+            ("student1", "Asha Shrestha", {"Python": "intermediate", "MySQL": "intermediate", "HTML": "advanced", "CSS": "intermediate", "Basic Networking": "beginner"}),
+            ("student2", "Bikash Thapa", {"JavaScript": "advanced", "React": "intermediate", "HTML": "advanced", "CSS": "advanced", "Git": "intermediate"}),
+            ("student3", "Chandra Rai", {"SQL": "advanced", "Excel": "expert", "Python": "beginner", "Statistics": "intermediate"}),
         ]
         for email, name, sk in students:
             u = mk_user(email, name, RoleName.STUDENT)
-            db.add(StudentProfile(user_id=u.id, headline="Demo student profile", country="Nepal", city="Kathmandu",
+            db.add(StudentProfile(user_id=u.id, headline="Computer science student", country="Nepal", city="Kathmandu",
                                   highest_education="bachelor", onboarding_completed=True))
             db.add(StudentPreference(user_id=u.id, work_arrangements=["hybrid", "remote"], opportunity_types=["internship", "full_time", "training"]))
-            db.add(StudentEducation(user_id=u.id, institution="Demo University", degree="BSc CSIT", level="bachelor", start_year=2021, is_current=True))
+            db.add(StudentEducation(user_id=u.id, institution="Bagmati Institute of Technology", degree="BSc CSIT", level="bachelor", start_year=2021, is_current=True))
             ids = []
             for n, prof in sk.items():
                 s, _ = resolve_or_create(db, n, "seed")
                 ids.append(s.id)
                 db.add(UserSkill(user_id=u.id, skill_id=s.id, entered_name=n, proficiency=prof))
-            db.add(StudentProject(user_id=u.id, title="Demo portfolio project", description="Fictional project for demonstration.",
+            db.add(StudentProject(user_id=u.id, title="Portfolio project", description="Personal project built during studies.",
                                   technologies=list(sk)[:2], skill_ids=ids[:2], status="completed"))
         db.commit()
         for oid in created:
             match_opportunity(db, oid, notify_students=False)
-    print(f"Demo data created. All demo accounts use emails @{DEMO_DOMAIN} and the password: {password}")
+    print(f"Sample data created. All sample accounts use emails @{DEMO_DOMAIN} and the password: {password}")
     print("Demo accounts: provider, student1, student2, student3. Remove with: python -m app.cli remove-demo-data")
     return 0
 
@@ -239,21 +239,22 @@ def _bulk_demo(db, args, password, now, mk_user) -> int:
         i, role = spec["index"], spec["role"]
         owner = mk_user(f"org{i:02d}", f"{spec['name']} Recruiter", RoleName.PROVIDER)
         org = Organization(
-            name=f"[DEMO] {spec['name']}", slug=f"demo-{spec['name'].lower().replace(' ', '-')}-{i:02d}",
+            name=spec["name"], slug=f"{spec['name'].lower().replace(' ', '-')}-{i:02d}",
             org_type=spec["org_type"], industry=role.industry, company_size=spec["size"],
-            description="Fictional demonstration organization generated by SkillBridge. Not a real company.",
+            description=(f"{spec['name']} is a {spec['org_type'].replace('_', ' ')} in {spec['city']} working in "
+                         f"{role.industry.lower()}. We offer internships for students who want hands-on experience."),
             official_email=f"hr.org{i:02d}@{DEMO_DOMAIN}", country="Nepal", province=spec["province"], city=spec["city"],
-            address=f"Demo Street {i}", verification_status=OrgVerificationStatus.VERIFIED, verified_at=now,
+            address=f"Ward {i % 20 + 1}, {spec['city']}", verification_status=OrgVerificationStatus.VERIFIED, verified_at=now,
             created_by=owner.id, is_demo=True)
         db.add(org)
         db.flush()
         db.add(OrganizationMember(organization_id=org.id, user_id=owner.id, role="owner"))
         pay = role.stipend
         o = Opportunity(
-            organization_id=org.id, created_by=owner.id, title=f"[DEMO] {role.title}", opportunity_type="internship",
-            short_description=f"Fictional {role.title.lower()} position at {spec['name']} (demonstration data).",
+            organization_id=org.id, created_by=owner.id, title=role.title, opportunity_type="internship",
+            short_description=f"{role.title} position at {spec['name']}, {spec['city']}.",
             description=(f"{spec['name']} is looking for a {role.title.lower()} to join its {role.industry.lower()} team. "
-                         "This is generated demonstration data for exploring SkillBridge. It is not a real vacancy."),
+                         "You will work on real projects with mentoring from experienced engineers."),
             requirements="Required: " + ", ".join(role.required) + ". Preferred: " + ", ".join(role.preferred) + ".",
             compensation="paid", compensation_min=pay, compensation_max=round(pay * 1.3), currency="NPR",
             pay_frequency="monthly", duration=f"{spec['duration']} months", duration_months=spec["duration"],
@@ -345,7 +346,7 @@ def main(argv=None) -> int:
     ca.add_argument("--password-stdin", action="store_true", help="Read the password from standard input")
     sub.add_parser("bootstrap-admin", help="One-time admin from BOOTSTRAP_ADMIN_* env vars")
     sub.add_parser("seed", help="Seed reference data (safe to repeat)")
-    dd = sub.add_parser("demo-data", help="Create fictional demo data")
+    dd = sub.add_parser("demo-data", help="Create sample data (flagged is_demo)")
     dd.add_argument("--password", help="Password for all demo accounts (random if omitted)")
     dd.add_argument("--orgs", type=int, default=0,
                     help="Generate this many verified demo organizations, each with one published internship")

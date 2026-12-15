@@ -15,9 +15,10 @@ def test_bulk_demo_data_created_matched_and_removed(db):
     assert cli.main(["demo-data", "--orgs", "6", "--students", "12", "--password", "DemoPass123!"]) == 0
 
     orgs = db.scalars(select(Organization).where(Organization.is_demo.is_(True))).all()
-    assert len(orgs) == 6 and all(o.verification_status == "verified" and o.name.startswith("[DEMO]") for o in orgs)
+    assert len(orgs) == 6 and all(o.verification_status == "verified" and "DEMO" not in o.name for o in orgs)
     opps = db.scalars(select(Opportunity).where(Opportunity.is_demo.is_(True))).all()
     assert len(opps) == 6 and all(o.status == "published" and o.opportunity_type == "internship" for o in opps)
+    assert all("DEMO" not in o.title and "demonstration" not in o.short_description for o in opps)
     assert all(_count(db, select(OpportunitySkill.id).where(OpportunitySkill.opportunity_id == o.id)) >= 3 for o in opps)
     students = db.scalars(select(User).where(User.is_demo.is_(True), User.email.like("student%"))).all()
     assert len(students) == 12

@@ -1,7 +1,7 @@
-"""Bulk fictional demo data: many verified organizations with published internships, and many students with skills.
+"""Bulk sample data: many verified organizations with published internships, and many students with skills.
 
-Used by ``python -m app.cli demo-data --orgs N --students M``. Every record is marked ``is_demo=true``, every name is
-prefixed ``[DEMO]`` and every email ends in the demo domain, so ``remove-demo-data`` deletes all of it. The generator is
+Used by ``python -m app.cli demo-data --orgs N --students M``. Names and text read like real listings; every record is
+flagged ``is_demo=true`` in the database, so ``remove-demo-data`` deletes all of it and nothing else. The generator is
 seeded, so the same arguments always produce the same organizations, internships and students.
 """
 from __future__ import annotations
@@ -89,8 +89,8 @@ LAST_NAMES = [
     "Adhikari", "Bhandari", "Bhattarai", "Gurung", "Karki", "Khadka", "Lama", "Magar", "Maharjan", "Pandey", "Poudel",
     "Rai", "Sharma", "Shrestha", "Tamang", "Thapa", "Basnet", "Joshi",
 ]
-UNIVERSITIES = ["Demo Tribhuvan Campus", "Demo Kathmandu Engineering College", "Demo Pokhara Institute",
-                "Demo Purbanchal College", "Demo Lumbini Technical College"]
+UNIVERSITIES = ["Bagmati Institute of Technology", "Himalayan College of Engineering", "Phewa Institute of IT",
+                "Koshi Technical College", "Lumbini College of Computing"]
 DEGREES = ["BSc CSIT", "BE Computer", "BIT", "BCA", "BE Electronics", "BBA"]
 
 
