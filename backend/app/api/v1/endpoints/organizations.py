@@ -55,7 +55,7 @@ def doc_out(db, d: OrganizationDocument) -> DocumentOut:
     f = db.get(StoredFile, d.file_id)
     return DocumentOut(id=d.id, document_type=d.document_type, description=d.description, review_status=d.review_status,
                        file_name=f.original_name if f else "", content_type=f.content_type if f else "",
-                       size_bytes=f.size_bytes if f else 0, created_at=d.created_at)
+                       size_bytes=f.size_bytes if f else 0, created_at=d.created_at, file_id=d.file_id)
 
 
 # ------------------------------------------------------------------ public

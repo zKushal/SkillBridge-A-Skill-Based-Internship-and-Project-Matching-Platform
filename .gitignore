@@ -33,3 +33,10 @@ logs/
 .DS_Store
 Thumbs.db
 dump.rdb
+
+# e2e artifacts
+frontend/e2e/.admin.json
+frontend/playwright-report/
+frontend/test-results/
+celerybeat-schedule*
+*.tsbuildinfo

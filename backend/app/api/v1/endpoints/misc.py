@@ -105,8 +105,8 @@ def student_analytics(user: StudentUser, db: DB):
                      .where(MatchingResult.student_id == user.id, Opportunity.status == OpportunityStatus.PUBLISHED,
                             MatchingResult.total_score >= settings.MATCHING_MIN_SCORE))
     skills = db.scalars(select(UserSkill).where(UserSkill.user_id == user.id)).all()
-    growth = db.execute(select(cast(func.date_trunc("month", UserSkill.created_at), Date), func.count())
-                        .where(UserSkill.user_id == user.id).group_by(1).order_by(1)).all()
+    month = cast(func.date_trunc("month", UserSkill.created_at), Date).label("month")
+    growth = db.execute(select(month, func.count()).where(UserSkill.user_id == user.id).group_by(month).order_by(month)).all()
     have = {s.skill.name for s in skills}
     requested = top_requested_skills(db, 12)
     return {

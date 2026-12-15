@@ -69,6 +69,7 @@ class DocumentOut(BaseModel):
     content_type: str
     size_bytes: int
     created_at: datetime
+    file_id: uuid.UUID | None = None
 
 
 class VerificationOut(ORM):
