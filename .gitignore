@@ -32,3 +32,4 @@ ai_models/*
 logs/
 .DS_Store
 Thumbs.db
+dump.rdb
