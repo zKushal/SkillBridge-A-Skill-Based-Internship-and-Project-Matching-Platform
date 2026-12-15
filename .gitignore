@@ -1,0 +1,34 @@
+# secrets / local env
+.env
+*.env.local
+backend/.env
+frontend/.env.local
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+# node
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+# data (user uploads, backups, model cache) - keep folder skeleton only
+data/uploads/*
+data/resumes/*
+data/organization_documents/*
+data/opportunity_images/*
+data/backups/*
+ai_models/*
+!data/**/.gitkeep
+!ai_models/.gitkeep
+# logs / os
+*.log
+logs/
+.DS_Store
+Thumbs.db
