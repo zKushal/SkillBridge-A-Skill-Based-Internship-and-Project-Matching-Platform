@@ -49,6 +49,14 @@ time. Never commit `.env`.
 docker compose exec backend python -m app.cli demo-data      # fictional records, names prefixed [DEMO], emails @demo.skillbridge.example.com
 docker compose exec backend python -m app.cli remove-demo-data
 ```
+For a larger data set, generate verified organizations (one published internship each, with required and preferred
+skills) and students with skills and proficiency levels. Match scores are computed for all of them:
+```
+docker compose exec backend python -m app.cli demo-data --orgs 50 --students 100 --password "DemoPass123!"
+```
+Logins are `org01` … `org50` and `student001` … `student100` at `@demo.skillbridge.example.com`, all with that password.
+The data is seeded (`--seed`, default 2026), so the same arguments always give the same records.
+
 Demo records are flagged `is_demo` in the database and can be removed at any time; they are never needed for the app to work.
 
 ## Architecture

@@ -72,5 +72,5 @@ plus your own password and sessions.
 
 ## Operations
 - Backups: `backup.bat` (Windows) or `scripts/backup.sh`; restore with `restore.bat <folder>` after typing `RESTORE`.
-- Demo data: `python -m app.cli demo-data` / `remove-demo-data` (fictional, flagged `is_demo`).
+- Demo data: `python -m app.cli demo-data` / `remove-demo-data` (fictional, flagged `is_demo`). Add `--orgs 50 --students 100` for a larger generated set.
 - Other CLI commands: `seed`, `bootstrap-admin`, `init-model`, `expire-opportunities`, `recompute-matches`.
