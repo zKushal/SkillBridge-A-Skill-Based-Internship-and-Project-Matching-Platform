@@ -9,7 +9,7 @@ from sqlalchemy import desc, select
 
 from app.api.deps import DB, CurrentUser, client_ip, get_membership
 from app.core.config import settings
-from app.core.errors import AppError, BadRequest, NotFound
+from app.core.errors import AppError, BadRequest, NotFound, ValidationFailed
 from app.core.ratelimit import hit
 from app.models import LoginHistory, OrganizationMember, StudentProfile, User, UserSession
 from app.models.enums import AccountStatus, FileKind
@@ -100,11 +100,9 @@ async def register_provider(
     try:
         payload = ProviderRegister.model_validate(json.loads(data))
     except (ValidationError, json.JSONDecodeError) as exc:
-        details = (
-            [{"field": ".".join(str(p) for p in e["loc"]), "message": e["msg"].removeprefix("Value error, ")} for e in exc.errors()]
-            if isinstance(exc, ValidationError) else None
-        )
-        raise AppError(422, "validation_error", "Some fields are invalid", details) from None
+        if isinstance(exc, ValidationError):
+            raise ValidationFailed(exc.errors()) from None
+        raise AppError(422, "validation_error", "We couldn't read the registration form. Please try again.") from None
     if len(supporting_documents) > 5:
         raise BadRequest("At most 5 supporting documents are allowed")
     cert_bytes = await read_upload(registration_certificate)

@@ -10,6 +10,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.friendly_errors import friendly_message, summary_message
+
 log = logging.getLogger("skillbridge")
 
 
@@ -34,6 +36,19 @@ def Conflict(message: str, code: str = "conflict") -> AppError:
     return AppError(409, code, message)
 
 
+def ValidationFailed(errors: list[dict], loc_prefix: int = 0) -> AppError:
+    """422 with one friendly message per field. `loc_prefix` drops leading loc parts such as "body"."""
+    details, seen = [], set()
+    for e in errors:
+        field = ".".join(str(p) for p in e["loc"][loc_prefix:])
+        message = friendly_message(e)
+        if (field, message) in seen:  # e.g. one bad value tried against several union types
+            continue
+        seen.add((field, message))
+        details.append({"field": field, "message": message})
+    return AppError(422, "validation_error", summary_message(list(dict.fromkeys(d["message"] for d in details))), details)
+
+
 def _body(code: str, message: str, details: Any = None) -> dict:
     return {"error": {"code": code, "message": message, "details": details}}
 
@@ -54,11 +69,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, exc: RequestValidationError):
-        details = [
-            {"field": ".".join(str(p) for p in e["loc"][1:]), "message": e["msg"].removeprefix("Value error, ")}
-            for e in exc.errors()
-        ]
-        return JSONResponse(status_code=422, content=_body("validation_error", "Some fields are invalid", details))
+        err = ValidationFailed(exc.errors(), loc_prefix=1)
+        return JSONResponse(status_code=422, content=_body(err.code, err.message, err.details))
 
     @app.exception_handler(IntegrityError)
     async def _integrity(_: Request, exc: IntegrityError):

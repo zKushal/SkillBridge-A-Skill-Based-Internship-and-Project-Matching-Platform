@@ -3,6 +3,7 @@ import * as React from "react";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import { ApiError, errorMessage } from "@/lib/api";
+import "@/lib/validation"; // friendly default messages for every form check
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = React.useState(() => new QueryClient({

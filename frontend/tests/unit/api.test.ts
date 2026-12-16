@@ -34,7 +34,7 @@ describe("api client", () => {
     expect(err.status).toBe(422);
     expect(err.code).toBe("validation_error");
     expect(err.fieldErrors).toEqual([{ field: "email", message: "Not a valid email" }]);
-    expect(errorMessage(err)).toBe("email: Not a valid email");
+    expect(errorMessage(err)).toBe("Email: Not a valid email");
   });
 
   it("reports network failures clearly", async () => {

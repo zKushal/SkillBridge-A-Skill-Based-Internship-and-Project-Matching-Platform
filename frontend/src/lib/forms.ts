@@ -1,5 +1,5 @@
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
-import { ApiError, errorMessage } from "./api";
+import { ApiError, errorMessage, fieldErrorText } from "./api";
 
 /** Map backend validation errors ({field, message}) onto react-hook-form fields; returns a general message. */
 export function applyServerErrors<T extends FieldValues>(e: unknown, setError: UseFormSetError<T>, known: string[]): string | null {
@@ -8,9 +8,9 @@ export function applyServerErrors<T extends FieldValues>(e: unknown, setError: U
     for (const fe of e.fieldErrors) {
       const name = fe.field.split(".").pop() || "";
       if (known.includes(name)) setError(name as Path<T>, { message: fe.message });
-      else rest.push(fe.field ? `${fe.field}: ${fe.message}` : fe.message);
+      else rest.push(fieldErrorText(fe));
     }
-    return rest.length ? rest.join("; ") : null;
+    return rest.length ? Array.from(new Set(rest)).join(" ") : null;
   }
   return errorMessage(e);
 }
