@@ -1,6 +1,6 @@
 # SkillBridge project status
 
-Last updated: 15 December 2026. Every "passed" below is a run that was actually executed; nothing here is estimated.
+Last updated: 16 December 2026. Every "passed" below is a run that was actually executed; nothing here is estimated.
 
 ## Summary
 
@@ -18,7 +18,9 @@ Last updated: 15 December 2026. Every "passed" below is a run that was actually 
 
 ## Completed features (implemented, connected to the backend and covered by tests)
 
-- **Accounts and security**: student and provider registration, email verification (single-use, expiring tokens),
+- **Accounts and security**: student registration gated by an emailed 6-digit code (account created only after the
+  code is confirmed; 10-minute expiry, 5 tries, 60 s resend cooldown), provider registration with email verification
+  (single-use, expiring tokens),
   login/logout, session rotation and idle/absolute expiry, password reset, change password (other sessions revoked),
   login history, rate limiting, CSRF double-submit, Argon2id hashes, suspension and deactivation with immediate session
   revocation, one-time bootstrap admin with forced password change, `create-admin` CLI, security headers.
@@ -83,7 +85,7 @@ Nothing is partially implemented.
 | Frontend unit (Vitest + Testing Library) | 17 | `frontend/tests/unit/` |
 | End-to-end (Playwright, Chrome) | 10 | `frontend/e2e/workflows.spec.ts` (A–G), `smoke.spec.ts` (every nav page of each role) |
 
-End-to-end workflows: **A** student registration, Mailpit email verification, alias-normalized skills, duplicate
+End-to-end workflows: **A** student registration with an emailed code read from Mailpit (wrong code refused), alias-normalized skills, duplicate
 refusal; **B** provider registration with a private document, unverified publish blocked, verification submitted;
 **C** admin approval with audit entry; **D** publish, recommendation appears, explanation and reproducibility;
 **E** apply, duplicate refused, shortlist, interview scheduled, student sees interview and status, email sent;
@@ -92,7 +94,9 @@ existing session and blocks login.
 
 ## Tests passed (actual runs on 15 December 2026)
 
-- Backend: **115 passed, 0 failed** (`python -m pytest tests/`, Python 3.13, PostgreSQL 16 + pgvector 0.6).
+- Backend: **120 passed, 0 failed** (`python -m pytest tests/`, Python 3.13, PostgreSQL 16 + pgvector 0.6), 16 Dec 2026.
+- End-to-end (16 Dec 2026): **10 passed** against local processes (uvicorn, `next dev`, Mailpit 1.35), after the
+  registration-code and match-notification changes.
 - Frontend unit: **17 passed** (`npm test`). TypeScript `tsc --noEmit`: no errors. `next build`: success.
 - End-to-end: **10 passed** against the local processes, and **10 passed** again against the full Docker Compose stack
   (images built from the Dockerfiles in this repository with `INSTALL_ML=false`).

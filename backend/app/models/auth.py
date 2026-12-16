@@ -87,6 +87,21 @@ class EmailVerificationToken(UUIDPk, Timestamps, Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class EmailOtp(UUIDPk, Timestamps, Base):
+    """One-time numeric code emailed before an account exists (proves the address is real and reachable).
+
+    Only a keyed hash of the code is stored. A newer code for the same email+purpose replaces older ones.
+    """
+
+    __tablename__ = "email_otps"
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    purpose: Mapped[str] = mapped_column(String(40), default="student_registration")
+    code_hash: Mapped[str] = mapped_column(String(128))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PasswordResetToken(UUIDPk, Timestamps, Base):
     __tablename__ = "password_reset_tokens"
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

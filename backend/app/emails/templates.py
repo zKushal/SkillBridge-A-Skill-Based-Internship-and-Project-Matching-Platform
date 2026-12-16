@@ -53,6 +53,38 @@ def verify_email(c):
     )
 
 
+def registration_otp(c):
+    code = str(c["code"])
+    title = "Your SkillBridge verification code"
+    lines = [
+        "Use this code to confirm your email address and finish creating your student account:",
+        f"It expires in {c['minutes']} minutes. If you did not try to register on SkillBridge, ignore this email.",
+    ]
+    html = _wrap(title, [escape(lines[0]),
+                         f'<span style="display:inline-block;font-size:30px;letter-spacing:8px;font-weight:700;'
+                         f'font-family:Consolas,monospace;background:#eef2ff;color:#312e81;padding:10px 18px;'
+                         f'border-radius:8px">{escape(code)}</span>',
+                         escape(lines[1])],
+                 footer="You received this email because someone entered this address on the SkillBridge registration form.")
+    text = _text(title, [lines[0], "", f"    {code}", "", lines[1]])
+    return "Your SkillBridge verification code", html, text  # code stays out of the subject: subjects are logged
+
+
+def new_matches(c):
+    items = c["matches"]
+    lines = [f"- {m['title']} ({m['org']}) – {m['score']}%" for m in items]
+    more = c.get("more", 0)
+    if more:
+        lines.append(f"...and {more} more in the app.")
+    return _simple(
+        f"{c['count']} opportunit{'y matches' if c['count'] == 1 else 'ies match'} your profile",
+        f"Hi {c['name']}, we found {c['count']} match{'' if c['count'] == 1 else 'es'} for your skills",
+        ["We compared the skills on your profile and CV with open opportunities. Your best matches:"]
+        + lines + ["Scores are advisory and based on your profile; they do not guarantee selection."],
+        ("View your matches", url("/student/recommendations")),
+    )
+
+
 def welcome_student(c):
     return _simple(
         "Welcome to SkillBridge",
@@ -274,6 +306,8 @@ def project_application(c):
 
 TEMPLATES: dict[str, Tmpl] = {
     "verify_email": verify_email,
+    "registration_otp": registration_otp,
+    "new_matches": new_matches,
     "welcome_student": welcome_student,
     "welcome_provider": welcome_provider,
     "password_reset": password_reset,

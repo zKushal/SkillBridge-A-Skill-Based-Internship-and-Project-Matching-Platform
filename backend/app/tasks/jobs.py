@@ -116,6 +116,16 @@ def parse_resume(resume_id: str):
             r.parsed_data = d
             r.parse_status = "partial" if ex.warnings else "done"
             r.parse_message = " ".join(ex.warnings) or f"Found {len(ex.skills)} skill suggestions. Review before adding."
+            new = [s for s in d["skills"] if not s["already_in_profile"]]
+            from app.models import User
+            from app.services.notifications import notify
+
+            notify(db, db.get(User, r.user_id), category="match",
+                   title=f"Your CV was analysed: {len(new)} new skill{'s' if len(new) != 1 else ''} found",
+                   body=("Review and approve them to improve your opportunity matches: "
+                         + ", ".join(s["name"] for s in new[:8]) + ("..." if len(new) > 8 else "")) if new
+                   else "No new skills were found beyond the ones already in your profile.",
+                   link="/student/resumes", dedupe_key=f"cv_parsed:{r.id}:{r.file_id}")
         except Exception as exc:
             log.exception("CV parsing failed")
             r.parse_status, r.parse_message = "failed", f"Could not read this file ({type(exc).__name__})."

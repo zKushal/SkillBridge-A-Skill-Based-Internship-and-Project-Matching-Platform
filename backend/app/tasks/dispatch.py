@@ -41,6 +41,8 @@ def enqueue(task_name: str, *args: Any, **kwargs: Any) -> None:
 
 @event.listens_for(Session, "after_commit")
 def _after_commit(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # a SAVEPOINT was released; wait for the real commit so workers can see the rows
     pending = session.info.pop(_KEY, [])
     for name, args, kwargs in pending:
         try:
@@ -51,4 +53,6 @@ def _after_commit(session: Session) -> None:
 
 @event.listens_for(Session, "after_rollback")
 def _after_rollback(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # only a SAVEPOINT rolled back; jobs queued by the outer transaction still apply
     session.info.pop(_KEY, None)

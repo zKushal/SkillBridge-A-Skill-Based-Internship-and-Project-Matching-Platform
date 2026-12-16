@@ -9,7 +9,7 @@ from app.models import AuditLog, EmailLog, Skill, UserSkill
 from app.models.enums import EmailStatus
 from app.services.email import deliver, queue_email
 from app.storage.local import LocalStorage
-from tests.conftest import PASSWORD, add_skills, make_admin, register_provider, register_student, tiny_png
+from tests.conftest import PASSWORD, add_skills, make_admin, otp_from, register_provider, register_student, tiny_png
 
 
 # ----------------------------------------------------------------- role / route protection
@@ -214,11 +214,12 @@ def test_email_dedupe_and_secret_redaction(api, outbox):
         db.commit()
         assert queue_email(db, to="d@example.com", template="new_match", context=ctx, dedupe_key="k1") is None
         db.commit()
-    s = register_student(api, outbox, verify=False)
+    s = register_student(api, outbox)
     with SessionLocal() as db:
-        log = db.scalar(select(EmailLog).where(EmailLog.to_email == s["email"]))
-        assert log.contains_secret and "token=" not in log.body_html and "token=" not in log.body_text
-    assert any("token=" in m["text"] for m in outbox if m["to"] == s["email"])  # but the real email had the link
+        log = db.scalar(select(EmailLog).where(EmailLog.to_email == s["email"], EmailLog.template == "registration_otp"))
+        code = otp_from(outbox, s["email"])
+        assert log.contains_secret and code not in log.body_html and code not in log.body_text
+    assert any(code in m["text"] for m in outbox if m["to"] == s["email"])  # but the real email had the code
 
 
 def test_passwords_are_hashed(api, outbox, db):

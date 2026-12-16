@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, admin, apiCall, emailLink, login, logout, uniq } from "./helpers";
+import { PASSWORD, admin, apiCall, emailCode, emailLink, login, logout, uniq } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -20,7 +20,7 @@ async function fill(page: Page, labelText: string | RegExp, value: string) {
   await page.getByLabel(labelText).first().fill(value);
 }
 
-test("A. Student registers, verifies email via Mailpit and adds skills (aliases are normalized)", async ({ page }) => {
+test("A. Student verifies email with a Mailpit code, registers and adds skills (aliases are normalized)", async ({ page }) => {
   await page.goto("/register/student");
   await fill(page, /^Full name/, student.name);
   await fill(page, /^Email/, student.email);
@@ -30,20 +30,23 @@ test("A. Student registers, verifies email via Mailpit and adds skills (aliases 
   await fill(page, /^Password/, PASSWORD);
   await fill(page, /^Confirm password/, PASSWORD);
   await page.getByLabel(/I accept the/).check();
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: /email me a code/i }).click();
+
+  // The account is not created until the emailed code is entered
+  await expect(page.getByText(/Verify your email/).first()).toBeVisible();
+  const code = await emailCode(page.request, student.email);
+  await page.getByLabel(/^Verification code/).fill(code === "000000" ? "111111" : "000000");
+  await page.getByRole("button", { name: "Verify and create account" }).click();
+  await expect(page.getByText(/Incorrect code/).first()).toBeVisible();
+  await page.getByLabel(/^Verification code/).fill(code);
+  await page.getByRole("button", { name: "Verify and create account" }).click();
   await page.waitForURL((u) => u.pathname === "/student");
 
-  // Unverified accounts cannot use protected features
-  const blocked = await apiCall(page, "GET", "/recommendations");
-  expect(blocked.status).toBe(403);
-  expect(blocked.body.error.code).toBe("email_not_verified");
-
-  const link = await emailLink(page.request, student.email, "/verify-email?token=");
-  await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
-  await expect(page.getByText(/verified/i).first()).toBeVisible();
-  // A verification link works only once
-  await page.goto(link.replace(/^https?:\/\/[^/]+/, ""));
-  await expect(page.getByText(/invalid|expired|already/i).first()).toBeVisible();
+  // The address was proven by the code, so protected features work straight away
+  const allowed = await apiCall(page, "GET", "/recommendations");
+  expect(allowed.status).toBe(200);
+  const me = await apiCall(page, "GET", "/auth/me");
+  expect(me.body.email_verified).toBe(true);
 
   await login(page, student.email, PASSWORD);
   await page.goto("/student/skills");

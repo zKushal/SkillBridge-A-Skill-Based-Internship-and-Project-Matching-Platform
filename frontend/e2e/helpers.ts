@@ -25,6 +25,32 @@ export async function emailLink(request: APIRequestContext, to: string, pathPart
   throw new Error(`No email to ${to} containing ${pathPart}`);
 }
 
+/** Waits for the newest registration code email to `to` in Mailpit and returns the 6-digit code. */
+export async function emailCode(request: APIRequestContext, to: string, timeoutMs = 60_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const r = await request.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}" subject:"verification code"`)}`);
+    if (r.ok()) {
+      const first = ((await r.json()).messages || [])[0];  // Mailpit lists newest first
+      if (first) {
+        const full = await (await request.get(`${MAILPIT}/api/v1/message/${first.ID}`)).json();
+        const match = String(full.Text || "").match(/^\s+(\d{6})\s*$/m);
+        if (match) return match[1];
+      }
+    }
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+  throw new Error(`No verification code email to ${to}`);
+}
+
+/** Registers a student through the API: request a code, read it from Mailpit, register with it. */
+export async function registerStudentApi(request: APIRequestContext, data: Record<string, unknown> & { email: string }) {
+  const sent = await request.post("/api/v1/auth/register/student/send-otp", { data: { email: data.email } });
+  expect(sent.status(), await sent.text()).toBe(200);
+  const otp = await emailCode(request, data.email);
+  return request.post("/api/v1/auth/register/student", { data: { ...data, otp } });
+}
+
 /** Counts emails to an address whose subject contains `subject`. */
 export async function emailCount(request: APIRequestContext, to: string, subject: string): Promise<number> {
   const r = await request.get(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}" subject:"${subject}"`)}`);

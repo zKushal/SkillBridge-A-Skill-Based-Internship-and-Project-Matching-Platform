@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from app.core.config import settings
 from app.core.errors import AppError, BadRequest
 from app.emails.templates import url
 from app.models import (
+    EmailOtp,
     EmailVerificationToken,
     LoginHistory,
     Organization,
@@ -66,6 +68,61 @@ def ensure_email_free(db: Session, email: str) -> None:
         raise AppError(409, "email_taken", "An account with this email already exists")
 
 
+# ---------------------------------------------------------------- email one-time codes
+OTP_STUDENT = "student_registration"
+
+
+def _otp_hash(email: str, purpose: str, code: str) -> str:
+    # Keyed with the app secret and bound to the address, so a stored hash is useless for another email.
+    return hash_token(f"otp:{purpose}:{email}:{code}")
+
+
+def send_registration_otp(db: Session, email: str, purpose: str = OTP_STUDENT) -> None:
+    """Email a 6-digit code to an address that has no account yet. Older unused codes for it stop working."""
+    email = normalize_email(email)
+    ensure_email_free(db, email)
+    last = db.scalar(
+        select(EmailOtp).where(EmailOtp.email == email, EmailOtp.purpose == purpose)
+        .order_by(EmailOtp.created_at.desc()).limit(1)
+    )
+    if last and last.consumed_at is None:
+        wait = settings.OTP_RESEND_SECONDS - int((now() - last.created_at).total_seconds())
+        if wait > 0:
+            raise AppError(429, "otp_cooldown", f"Please wait {wait} seconds before requesting a new code",
+                           {"retry_after": wait})
+    db.execute(
+        update(EmailOtp)
+        .where(EmailOtp.email == email, EmailOtp.purpose == purpose, EmailOtp.consumed_at.is_(None))
+        .values(consumed_at=now())
+    )
+    code = f"{secrets.randbelow(10**6):06d}"
+    db.add(EmailOtp(email=email, purpose=purpose, code_hash=_otp_hash(email, purpose, code),
+                    expires_at=now() + timedelta(minutes=settings.OTP_MINUTES), attempts=0))
+    queue_email(db, to=email, template="registration_otp",
+                context={"code": code, "minutes": settings.OTP_MINUTES}, secret=True)
+
+
+def check_registration_otp(db: Session, email: str, code: str, purpose: str = OTP_STUDENT) -> None:
+    """Consume the latest code for this address, or raise. A wrong guess is counted even though the request fails."""
+    email = normalize_email(email)
+    otp = db.scalar(
+        select(EmailOtp).where(EmailOtp.email == email, EmailOtp.purpose == purpose, EmailOtp.consumed_at.is_(None))
+        .order_by(EmailOtp.created_at.desc()).limit(1)
+    )
+    if otp is None or otp.expires_at < now():
+        raise BadRequest("This code has expired. Request a new code.", "otp_expired")
+    if otp.attempts >= settings.OTP_MAX_ATTEMPTS:
+        raise BadRequest("Too many wrong codes. Request a new code.", "otp_locked")
+    if not secrets.compare_digest(otp.code_hash, _otp_hash(email, purpose, code.strip())):
+        otp.attempts += 1
+        left = settings.OTP_MAX_ATTEMPTS - otp.attempts
+        db.commit()  # keep the failed attempt even though the request is rejected
+        if left <= 0:
+            raise BadRequest("Too many wrong codes. Request a new code.", "otp_locked")
+        raise BadRequest(f"Incorrect code. {left} attempt{'s' if left != 1 else ''} left.", "invalid_otp")
+    otp.consumed_at = now()
+
+
 def create_user(db: Session, *, email: str, full_name: str, password: str, phone=None, country=None, location=None) -> User:
     email = normalize_email(email)
     ensure_email_free(db, email)
@@ -107,15 +164,21 @@ def issue_verification(db: Session, user: User) -> None:
 
 
 def register_student(db: Session, data) -> User:
+    """Create a student account. The email was proven by a one-time code, so the account starts active and verified."""
+    ensure_email_free(db, normalize_email(data.email))
+    check_registration_otp(db, data.email, data.otp)
     u = create_user(
         db, email=data.email, full_name=data.full_name, password=data.password,
         phone=data.phone, country=data.country, location=data.location,
     )
+    u.email_verified_at = now()
+    u.status = AccountStatus.ACTIVE
     add_role(db, u, RoleName.STUDENT)
     db.add(StudentProfile(user_id=u.id, country=data.country, city=data.location))
     db.add(StudentPreference(user_id=u.id))
     db.add(ProfileVisibilitySetting(user_id=u.id))
-    issue_verification(db, u)
+    queue_email(db, to=u.email, template="welcome_student", context={"name": u.full_name}, user_id=u.id,
+                dedupe_key=f"welcome_student:{u.id}")
     return u
 
 

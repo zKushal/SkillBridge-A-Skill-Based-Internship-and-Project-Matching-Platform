@@ -86,6 +86,10 @@ def test_resume_upload_parse_and_approve_skills(api, outbox):
     assert res["parse_status"] == "done", res
     found = {s["name"]: s for s in res["parsed_data"]["skills"]}
     assert {"Django", "PostgreSQL", "Docker"} <= set(found)
+    # the student is told the CV was analysed (in the app), naming new skills but not ones already in the profile
+    notes = api.get("/notifications").json()["items"]
+    cv = next(n for n in notes if n["title"].startswith("Your CV was analysed"))
+    assert "Django" in cv["body"] and "Python" not in cv["body"] and cv["link"] == "/student/resumes"
     # extracted skills are NOT added until approved
     assert {s["name"] for s in api.get("/skills/me").json()} == {"Python"}
     ok = api.post(f"/resumes/{rid}/approve-skills", json={"skill_ids": [found["Django"]["skill_id"], found["Python"]["skill_id"]]}).json()

@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: str = "lax"
     EMAIL_TOKEN_HOURS: int = 48
     RESET_TOKEN_MINUTES: int = 60
+    OTP_MINUTES: int = 10  # registration email code lifetime
+    OTP_MAX_ATTEMPTS: int = 5  # wrong guesses before the code is void
+    OTP_RESEND_SECONDS: int = 60  # minimum wait between codes to the same address
 
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_LOGIN_PER_15MIN: int = 10

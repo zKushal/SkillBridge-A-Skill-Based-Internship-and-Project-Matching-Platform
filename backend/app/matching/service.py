@@ -320,20 +320,29 @@ def match_opportunity(db: Session, opp_id: uuid.UUID, notify_students: bool = Tr
     return {"computed": computed, "changed": changed, "notified": notified}
 
 
-def match_student(db: Session, student_id: uuid.UUID) -> dict:
+def match_student(db: Session, student_id: uuid.UUID, notify_student: bool = True) -> dict:
     cfg = active_config(db)
     sin = build_student_input(db, student_id)
     opps = db.scalars(select(Opportunity).where(Opportunity.status == OpportunityStatus.PUBLISHED,
                                                 Opportunity.deleted_at.is_(None))).all()
     computed = changed = 0
+    results: list[tuple[MatchingResult, Opportunity]] = []
     for o in opps:
         if not o.skills:
             continue
-        _, ch = compute_for(db, student_id, o, cfg, sin)
+        r, ch = compute_for(db, student_id, o, cfg, sin)
+        results.append((r, o))
         computed += 1
         changed += int(ch)
+    notified = 0
+    if notify_student:
+        try:
+            with db.begin_nested():
+                notified = notify_student_matches(db, student_id, results)
+        except Exception:  # scores are already stored; a notification problem must not lose them
+            log.exception("match notification failed for student %s", student_id)
     db.commit()
-    return {"computed": computed, "changed": changed}
+    return {"computed": computed, "changed": changed, "notified": notified}
 
 
 def recompute_all(db: Session) -> dict:
@@ -348,12 +357,10 @@ def match_version(opp: Opportunity) -> str:
     return f"{ALGORITHM_VERSION}:req{opp.requirements_version}"
 
 
-def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: MatchingConfiguration) -> bool:
-    from app.services.notifications import get_prefs, notify
-
+def _alert_wanted(db: Session, result: MatchingResult, opp: Opportunity, cfg: MatchingConfiguration, prefs) -> bool:
+    """Eligible, above both thresholds, type alerts on, and not already notified for this version of the listing."""
     if not result.is_eligible:
         return False
-    prefs = get_prefs(db, result.student_id)
     threshold = max(cfg.notify_min_score, prefs.min_match_score)
     if not prefs.match_alerts_enabled or result.total_score < threshold:
         return False
@@ -361,6 +368,30 @@ def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: Mat
     if (t in OPPORTUNITY_GROUP["internship"] and not prefs.internship_alerts) or (
         t in OPPORTUNITY_GROUP["job"] and not prefs.job_alerts) or (
         t in OPPORTUNITY_GROUP["project"] and not prefs.project_alerts):
+        return False
+    return not db.scalar(select(MatchNotificationHistory.id).where(
+        MatchNotificationHistory.student_id == result.student_id, MatchNotificationHistory.opportunity_id == opp.id,
+        MatchNotificationHistory.match_version == match_version(opp), MatchNotificationHistory.channel == "in_app"))
+
+
+def _email_cap_reached(db: Session, student_id: uuid.UUID) -> bool:
+    """Admin setting: at most N instant match emails per student per day; further matches still appear in the app."""
+    from datetime import timedelta
+
+    from app.services.opportunities import setting
+
+    cap = int(setting(db, "max_daily_match_emails", 20))
+    sent_today = db.scalar(select(func.count()).select_from(MatchNotificationHistory).where(
+        MatchNotificationHistory.student_id == student_id, MatchNotificationHistory.channel == "email",
+        MatchNotificationHistory.created_at >= now() - timedelta(days=1))) or 0
+    return sent_today >= cap
+
+
+def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: MatchingConfiguration) -> bool:
+    from app.services.notifications import get_prefs, notify
+
+    prefs = get_prefs(db, result.student_id)
+    if not _alert_wanted(db, result, opp, cfg, prefs):
         return False
     version = match_version(opp)
     exists = db.scalar(select(MatchNotificationHistory.id).where(
@@ -372,18 +403,8 @@ def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: Mat
     matched = ", ".join(m["skill"] for m in result.matched_skills[:6])
     missing = ", ".join(m["skill"] for m in result.missing_skills[:6])
     instant = prefs.frequency == "instant"
-    if instant and prefs.email_enabled:
-        # Cap instant match emails per student per day (admin setting); further matches still appear in the app.
-        from datetime import datetime, timedelta, timezone
-
-        from app.services.opportunities import setting
-
-        cap = int(setting(db, "max_daily_match_emails", 20))
-        sent_today = db.scalar(select(func.count()).select_from(MatchNotificationHistory).where(
-            MatchNotificationHistory.student_id == result.student_id, MatchNotificationHistory.channel == "email",
-            MatchNotificationHistory.created_at >= datetime.now(timezone.utc) - timedelta(days=1))) or 0
-        if sent_today >= cap:
-            instant = False
+    if instant and prefs.email_enabled and _email_cap_reached(db, result.student_id):
+        instant = False
     n = notify(
         db, user, category="match", title=f"New match: {opp.title} ({result.total_score:.0f}%)",
         body=f"{opp.organization.name} published an opportunity that matches your skills. Matched: {matched or 'none'}.",
@@ -402,6 +423,58 @@ def maybe_notify(db: Session, result: MatchingResult, opp: Opportunity, cfg: Mat
         db.add(MatchNotificationHistory(student_id=result.student_id, opportunity_id=opp.id, match_version=version,
                                         channel="email", score=result.total_score, email_log_id=log_id))
     return n is not None
+
+
+SUMMARY_TOP = 5
+
+
+def notify_student_matches(db: Session, student_id: uuid.UUID, results: list[tuple[MatchingResult, Opportunity]]) -> int:
+    """One summary notification (and, with instant email alerts on, one email) for matches found from the student's side.
+
+    Runs after the student's profile, skills or approved CV skills change, so a student who joins after opportunities
+    were published is told about them. Each opportunity is recorded in the match history, so neither this nor a later
+    publication of the same listing version notifies twice. Returns the number of opportunities announced.
+    """
+    from app.services.notifications import get_prefs, notify
+
+    prefs = get_prefs(db, student_id)
+    cfg = active_config(db)
+    fresh = [(r, o) for r, o in results if _alert_wanted(db, r, o, cfg, prefs)]
+    if not fresh:
+        return 0
+    fresh.sort(key=lambda x: (-x[0].total_score, x[1].title))
+    user = db.get(User, student_id)
+    top = fresh[:SUMMARY_TOP]
+    count = len(fresh)
+    email = prefs.frequency == "instant" and prefs.email_enabled and not _email_cap_reached(db, student_id)
+    ids = "|".join(sorted(f"{o.id}:{match_version(o)}" for _, o in fresh))
+    key = "matches:" + hashlib.sha256(f"{student_id}|{ids}".encode()).hexdigest()[:40]
+    best_r, best_o = top[0]
+    title = (f"New match: {best_o.title} ({best_r.total_score:.0f}%)" if count == 1
+             else f"{count} opportunities match your profile")
+    body = ("Based on the skills in your profile and CV. Top matches: "
+            + "; ".join(f"{o.title} at {o.organization.name} ({r.total_score:.0f}%)" for r, o in top[:3]) + ".")
+    notify(
+        db, user, category="match", title=title[:200], body=body,
+        link=f"/student/recommendations/{best_o.id}" if count == 1 else "/student/recommendations",
+        dedupe_key=key, email_template="new_matches" if email else None,
+        email_context={"name": user.full_name, "count": count, "more": max(0, count - SUMMARY_TOP),
+                       "matches": [{"title": o.title, "org": o.organization.name, "score": f"{r.total_score:.0f}"}
+                                   for r, o in top]},
+        pref_field="match_alerts_enabled",
+        data={"opportunity_ids": [str(o.id) for _, o in fresh]},
+    )
+    from app.models import EmailLog
+
+    log_id = db.scalar(select(EmailLog.id).where(EmailLog.dedupe_key == f"email:{key}")) if email else None
+    for r, o in fresh:
+        v = match_version(o)
+        db.add(MatchNotificationHistory(student_id=student_id, opportunity_id=o.id, match_version=v,
+                                        channel="in_app", score=r.total_score))
+        if log_id:
+            db.add(MatchNotificationHistory(student_id=student_id, opportunity_id=o.id, match_version=v,
+                                            channel="email", score=r.total_score, email_log_id=log_id))
+    return count
 
 
 # ------------------------------------------------------------------ embeddings

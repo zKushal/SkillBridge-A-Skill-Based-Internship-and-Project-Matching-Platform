@@ -95,7 +95,8 @@ schemas is at **http://localhost:8000/docs** while the stack is running.
 | GET | `/api/v1/auth/me` | Me |
 | PATCH | `/api/v1/auth/me` | Update Me |
 | POST | `/api/v1/auth/register/provider` | Register Provider |
-| POST | `/api/v1/auth/register/student` | Register Student |
+| POST | `/api/v1/auth/register/student/send-otp` | Email a 6-digit registration code (`{email}`) |
+| POST | `/api/v1/auth/register/student` | Register Student (requires `otp` from the email) |
 | POST | `/api/v1/auth/resend-verification` | Resend Verification |
 | POST | `/api/v1/auth/reset-password` | Reset Password |
 | GET | `/api/v1/auth/sessions` | List Sessions |
