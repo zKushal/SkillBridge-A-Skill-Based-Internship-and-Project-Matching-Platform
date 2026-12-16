@@ -3,7 +3,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage, fieldErrorText } from "@/lib/api";
 import { label as human } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
@@ -42,7 +42,37 @@ function toBody(fields: FieldDef[], v: Record<string, unknown>): Record<string, 
   return out;
 }
 
-export function CrudForm({ fields, value, onChange }: { fields: FieldDef[]; value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
+type Errors = Record<string, string>;
+
+/** Checks the form before it is sent, in the same plain words the server uses. */
+export function checkForm(fields: FieldDef[], v: Record<string, unknown>): Errors {
+  const out: Errors = {};
+  for (const f of fields) {
+    const x = v[f.name];
+    const blank = x == null || String(x).trim() === "";
+    if (f.type === "checkbox") continue;
+    if (f.required && blank) out[f.name] = `${f.label} is required.`;
+    else if (f.type === "number" && !blank && !Number.isFinite(Number(x)))
+      out[f.name] = /year$/i.test(f.name) ? `${f.label} must be a year, like 2022.` : `${f.label} must be a number.`;
+  }
+  return out;
+}
+
+/** Splits a server error into messages for the boxes on this form and one line for everything else. */
+function serverErrors(fields: FieldDef[], e: unknown): { byField: Errors; general: string | null } {
+  if (!(e instanceof ApiError) || !e.fieldErrors.length) return { byField: {}, general: errorMessage(e) };
+  const names = new Set(fields.map((f) => f.name));
+  const byField: Errors = {};
+  const rest: string[] = [];
+  for (const fe of e.fieldErrors) {
+    const name = fe.field.split(".").pop() || "";
+    if (names.has(name) && !byField[name]) byField[name] = fieldErrorText({ field: "", message: fe.message });
+    else if (!names.has(name)) rest.push(fieldErrorText(fe));
+  }
+  return { byField, general: rest.length ? Array.from(new Set(rest)).join(" ") : null };
+}
+
+export function CrudForm({ fields, value, onChange, errors = {} }: { fields: FieldDef[]; value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void; errors?: Errors }) {
   const set = (k: string, x: unknown) => onChange({ ...value, [k]: x });
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -58,10 +88,10 @@ export function CrudForm({ fields, value, onChange }: { fields: FieldDef[]; valu
               {!f.required && <option value="">—</option>}
               {f.options?.map((o) => <option key={o} value={o}>{human(o)}</option>)}
             </Select>); break;
-          case "checkbox": return <div key={f.name} className={f.full ? "sm:col-span-2" : "flex items-end"}><Checkbox id={id} label={f.label} checked={Boolean(v)} onChange={(e) => set(f.name, e.target.checked)} /></div>;
+          case "checkbox": return <div key={f.name} className={f.full ? "sm:col-span-2" : "flex items-end"}><Checkbox id={id} label={f.label} checked={Boolean(v)} onChange={(e) => set(f.name, e.target.checked)} />{errors[f.name] && <p className="mt-1 text-xs text-red-600" role="alert">{errors[f.name]}</p>}</div>;
           default: control = <Input {...common} type={f.type === "list" ? "text" : f.type || "text"} value={String(v ?? "")} onChange={(e) => set(f.name, e.target.value)} />;
         }
-        return <Field key={f.name} label={f.label} htmlFor={id} required={f.required} hint={f.hint ?? (f.type === "list" ? "Comma separated" : undefined)} className={f.full || f.type === "textarea" ? "sm:col-span-2" : ""}>{control}</Field>;
+        return <Field key={f.name} label={f.label} htmlFor={id} required={f.required} error={errors[f.name]} hint={f.hint ?? (f.type === "list" ? "Comma separated" : undefined)} className={f.full || f.type === "textarea" ? "sm:col-span-2" : ""}>{control}</Field>;
       })}
     </div>
   );
@@ -78,15 +108,31 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
   const [editing, setEditing] = React.useState<Item | null | "new">(null);
   const [form, setForm] = React.useState<Record<string, unknown>>({});
   const [err, setErr] = React.useState<string | null>(null);
+  const [fieldErrs, setFieldErrs] = React.useState<Errors>({});
   const [deleting, setDeleting] = React.useState<Item | null>(null);
   const invalidate = () => { qc.invalidateQueries({ queryKey }); qc.invalidateQueries({ queryKey: ["student-analytics"] }); qc.invalidateQueries({ queryKey: ["completion"] }); };
   const save = useMutation({
     mutationFn: () => editing === "new" ? api.post(createUrl || listUrl, toBody(fields, form)) : api.put(itemUrl((editing as Item).id), toBody(fields, form)),
     onSuccess: () => { toast.success("Saved"); setEditing(null); invalidate(); },
-    onError: (e) => setErr(errorMessage(e)),
+    onError: (e) => {
+      const { byField, general } = serverErrors(fields, e);
+      setFieldErrs(byField);
+      setErr(general ?? (Object.keys(byField).length ? "Please fix the fields marked in red." : null));
+    },
   });
   const del = useMutation({ mutationFn: (id: string) => api.del(itemUrl(id)), onSuccess: () => { toast.success("Deleted"); setDeleting(null); invalidate(); } });
-  const open = (item: Item | "new") => { setErr(null); setForm(toForm(fields, item === "new" ? undefined : item)); setEditing(item); };
+  const submit = () => {
+    const found = checkForm(fields, form);
+    setFieldErrs(found);
+    if (Object.keys(found).length) { setErr("Please fix the fields marked in red."); return; }
+    setErr(null); save.mutate();
+  };
+  const change = (v: Record<string, unknown>) => {
+    // Clear a box's message as soon as the person edits it.
+    setFieldErrs((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => v[k] === form[k])));
+    setForm(v);
+  };
+  const open = (item: Item | "new") => { setErr(null); setFieldErrs({}); setForm(toForm(fields, item === "new" ? undefined : item)); setEditing(item); };
   return (
     <Card>
       <CardHeader title={title} description={description} action={canCreate && <Button size="sm" onClick={() => open("new")}><Plus /> Add</Button>} />
@@ -104,9 +150,9 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
         ) : <EmptyState title={emptyText} />}
       </CardBody>
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} title={editing === "new" ? `Add ${title.toLowerCase()}` : `Edit ${title.toLowerCase()}`} wide
-        footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} onClick={() => { setErr(null); save.mutate(); }}>Save</Button></>}>
+        footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} onClick={submit}>Save</Button></>}>
         {err && <Alert tone="red" className="mb-4">{err}</Alert>}
-        <CrudForm fields={fields} value={form} onChange={setForm} />
+        <CrudForm fields={fields} value={form} onChange={change} errors={fieldErrs} />
       </Dialog>
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title="Delete this item?" destructive confirmLabel="Delete" loading={del.isPending} onConfirm={() => deleting && del.mutate(deleting.id)} />
     </Card>

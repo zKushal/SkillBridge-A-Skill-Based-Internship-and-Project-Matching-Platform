@@ -95,10 +95,26 @@ export const api = {
   raw: (method: string, path: string, query?: Query) => request<Response>(method, path, { query, raw: true }),
 };
 
+/** "start_year" / "education.0.start_year" -> "Start year". */
+export function fieldLabel(field: string): string {
+  const name = field.split(".").filter((p) => !/^\d+$/.test(p)).pop() || "";
+  const text = name.replace(/_/g, " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * The server already sends full sentences ("Institution is required."). Older or unexpected
+ * messages without an ending get the field name in front so the person knows which box is meant.
+ */
+export function fieldErrorText(f: FieldError): string {
+  if (!f.field || /[.!?/]$/.test(f.message.trim())) return f.message;
+  return `${fieldLabel(f.field)}: ${f.message}`;
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {
     const fe = e.fieldErrors;
-    if (fe.length) return fe.map((f) => (f.field ? `${f.field.replace(/_/g, " ")}: ${f.message}` : f.message)).join("; ");
+    if (fe.length) return Array.from(new Set(fe.map(fieldErrorText))).join(" ");
     return e.message;
   }
   if (e instanceof Error) return e.message;
