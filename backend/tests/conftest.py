@@ -56,7 +56,7 @@ def database():
 
 
 RESET_SQL = """
-TRUNCATE users, organizations, stored_files, email_logs, audit_logs, reports, content_moderation, admin_reviews,
+TRUNCATE users, organizations, stored_files, email_logs, email_otps, audit_logs, reports, content_moderation, admin_reviews,
          skill_suggestion_reviews, login_history, matching_configurations, ai_model_status CASCADE;
 DELETE FROM skills WHERE source <> 'seed';
 UPDATE platform_settings SET value = '{"value": false}' WHERE key = 'opportunity_moderation_required';
@@ -164,16 +164,26 @@ def token_from(outbox, kind: str, to: str) -> str:
     raise AssertionError(f"No {kind} email for {to}: {[x['subject'] for x in outbox]}")
 
 
-def register_student(api: Api, outbox, email: str | None = None, name="Test Student", verify=True, **extra) -> dict:
+def otp_from(outbox, to: str) -> str:
+    for m in reversed(outbox):
+        if m["to"] == to:
+            found = re.search(r"^\s+(\d{6})\s*$", m["text"], re.M)
+            if found:
+                return found.group(1)
+    raise AssertionError(f"No verification code email for {to}: {[x['subject'] for x in outbox]}")
+
+
+def register_student(api: Api, outbox, email: str | None = None, name="Test Student", **extra) -> dict:
+    """Student registration: request the emailed code, then register with it (the account starts verified)."""
     email = email or f"student-{uuid.uuid4().hex[:8]}@example.com"
+    r = api.post("/auth/register/student/send-otp", json={"email": email})
+    assert r.status_code == 200, r.text
     payload = {"full_name": name, "email": email, "phone": "+977 9800000001", "password": PASSWORD,
-               "confirm_password": PASSWORD, "country": "Nepal", "location": "Kathmandu", "accept_terms": True}
+               "confirm_password": PASSWORD, "country": "Nepal", "location": "Kathmandu", "accept_terms": True,
+               "otp": otp_from(outbox, email.lower())}
     payload.update(extra)
     r = api.post("/auth/register/student", json=payload)
     assert r.status_code == 201, r.text
-    if verify:
-        tok = token_from(outbox, "verify-email", email)
-        assert api.post("/auth/verify-email", json={"token": tok}).status_code == 200
     return {"email": email, **r.json()}
 
 

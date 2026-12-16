@@ -4,7 +4,7 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, admin, apiCall, emailLink, login, logout, uniq } from "./helpers";
+import { PASSWORD, admin, apiCall, emailLink, login, logout, registerStudentApi, uniq } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -35,11 +35,8 @@ test("admin pages render", async ({ page }) => {
 
 test("student pages render", async ({ page }) => {
   const email = uniq("smoke-student");
-  const r = await page.request.post("/api/v1/auth/register/student", { data: { full_name: "Smoke Student", email, phone: "+9779800000001", country: "Nepal", location: "Pokhara", password: PASSWORD, confirm_password: PASSWORD, accept_terms: true } });
+  const r = await registerStudentApi(page.request, { full_name: "Smoke Student", email, phone: "+9779800000001", country: "Nepal", location: "Pokhara", password: PASSWORD, confirm_password: PASSWORD, accept_terms: true });
   expect(r.status()).toBe(201);
-  const link = await emailLink(page.request, email, "/verify-email?token=");
-  const token = new URL(link).searchParams.get("token");
-  expect((await apiCall(page, "POST", "/auth/verify-email", { token })).status).toBe(200);
   await login(page, email, PASSWORD);
   await visitAll(page, "/student");
   await logout(page);

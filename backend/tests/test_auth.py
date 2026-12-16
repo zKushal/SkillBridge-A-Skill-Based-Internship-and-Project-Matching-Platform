@@ -3,31 +3,75 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, update
 
 from app.core.config import settings
-from app.models import EmailLog, LoginHistory, User, UserSession
-from tests.conftest import PASSWORD, make_admin, register_provider, register_student, token_from
+from app.models import EmailLog, EmailOtp, LoginHistory, User, UserSession
+from tests.conftest import PASSWORD, make_admin, otp_from, register_provider, register_student, token_from
 
 
-def test_student_registration_sends_verification_and_activates(api, outbox, db):
-    r = api.post("/auth/register/student", json={
-        "full_name": "Asha Student", "email": "Asha@Example.com", "phone": "+977 9811111111", "password": PASSWORD,
-        "confirm_password": PASSWORD, "country": "Nepal", "location": "Pokhara", "accept_terms": True})
+def test_student_registration_requires_emailed_code(api, outbox, db):
+    base = {"full_name": "Asha Student", "email": "Asha@Example.com", "phone": "+977 9811111111", "password": PASSWORD,
+            "confirm_password": PASSWORD, "country": "Nepal", "location": "Pokhara", "accept_terms": True}
+    # no code at all -> validation error; a made-up code before any was sent -> refused, nothing created
+    assert api.post("/auth/register/student", json=base).status_code == 422
+    r = api.post("/auth/register/student", json=base | {"otp": "123456"})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "otp_expired"
+    assert db.scalar(select(User.id)) is None
+    assert api.post("/auth/register/student/send-otp", json={"email": "Asha@Example.com"}).status_code == 200
+    code = otp_from(outbox, "asha@example.com")
+    # the code is stored hashed and redacted from the email log
+    log = db.scalar(select(EmailLog).where(EmailLog.template == "registration_otp"))
+    assert log.contains_secret and code not in log.body_text and code not in log.subject and log.status.value == "sent"
+    assert db.scalar(select(EmailOtp.code_hash)) != code
+    wrong = "000000" if code != "000000" else "111111"
+    r = api.post("/auth/register/student", json=base | {"otp": wrong})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_otp" and "4 attempts left" in r.json()["error"]["message"]
+    assert db.scalar(select(User.id)) is None
+    r = api.post("/auth/register/student", json=base | {"otp": code})
     assert r.status_code == 201, r.text
     me = r.json()
     assert me["email"] == "asha@example.com" and me["roles"] == ["student"]
-    assert me["email_verified"] is False and me["status"] == "pending_verification"
-    # verification email stored redacted (no plaintext token in the DB)
-    log = db.scalar(select(EmailLog).where(EmailLog.template == "verify_email"))
-    assert log.contains_secret and "token=" not in log.body_text and log.status.value == "sent"
-    # student-only endpoints are blocked until verification
-    assert api.get("/student-profiles/me").json()["error"]["code"] == "email_not_verified"
-    tok = token_from(outbox, "verify-email", "asha@example.com")
-    assert api.post("/auth/verify-email", json={"token": tok}).status_code == 200
-    me = api.get("/auth/me").json()
     assert me["email_verified"] is True and me["status"] == "active" and me["onboarding_completed"] is False
     assert api.get("/student-profiles/me").status_code == 200
-    # token is single-use
-    assert api.post("/auth/verify-email", json={"token": tok}).status_code == 400
     assert any("Welcome" in m["subject"] for m in outbox)
+    assert not any("verify-email?token=" in m["text"] for m in outbox)  # no second verification step
+    # the code is single-use
+    api.post("/auth/logout")
+    r = api.post("/auth/register/student", json=base | {"email": "other@example.com", "otp": code})
+    assert r.status_code == 400
+
+
+def test_otp_lockout_cooldown_and_expiry(api_factory, outbox, db, monkeypatch):
+    a = api_factory()
+    base = {"full_name": "Bina", "email": "bina@example.com", "phone": "+977 9811111111", "password": PASSWORD,
+            "confirm_password": PASSWORD, "country": "Nepal", "location": "Pokhara", "accept_terms": True}
+    assert a.post("/auth/register/student/send-otp", json={"email": "bina@example.com"}).status_code == 200
+    code = otp_from(outbox, "bina@example.com")
+    # a second code within the cooldown is refused
+    r = a.post("/auth/register/student/send-otp", json={"email": "bina@example.com"})
+    assert r.status_code == 429 and r.json()["error"]["code"] == "otp_cooldown"
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(settings.OTP_MAX_ATTEMPTS):
+        assert a.post("/auth/register/student", json=base | {"otp": wrong}).status_code == 400
+    # after too many wrong guesses even the right code is refused
+    r = a.post("/auth/register/student", json=base | {"otp": code})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "otp_locked"
+    # a new code (after the cooldown) works, and replaces the old one
+    db.execute(update(EmailOtp).values(created_at=datetime.now(timezone.utc) - timedelta(minutes=2)))
+    db.commit()
+    assert a.post("/auth/register/student/send-otp", json={"email": "bina@example.com"}).status_code == 200
+    code2 = otp_from(outbox, "bina@example.com")
+    # expired codes are refused
+    db.execute(update(EmailOtp).where(EmailOtp.consumed_at.is_(None)).values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    db.commit()
+    r = a.post("/auth/register/student", json=base | {"otp": code2})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "otp_expired"
+
+
+def test_otp_not_sent_for_registered_email(api, outbox):
+    register_student(api, outbox, email="taken@example.com")
+    outbox.clear()
+    r = api.post("/auth/register/student/send-otp", json={"email": "TAKEN@example.com"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "email_taken"
+    assert outbox == []
 
 
 def test_registration_validation_errors(api):
@@ -43,7 +87,7 @@ def test_duplicate_email_rejected(api, outbox):
     register_student(api, outbox, email="dup@example.com")
     r = api.post("/auth/register/student", json={
         "full_name": "Another", "email": "DUP@example.com", "phone": "+977 98", "password": PASSWORD,
-        "confirm_password": PASSWORD, "country": "Nepal", "location": "KTM", "accept_terms": True})
+        "confirm_password": PASSWORD, "country": "Nepal", "location": "KTM", "accept_terms": True, "otp": "123456"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "email_taken"
 
 

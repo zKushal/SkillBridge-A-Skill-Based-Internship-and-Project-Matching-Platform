@@ -69,3 +69,10 @@ requirements can notify again, but saving it unchanged cannot.
 
 When an opportunity is published or its requirements change, when a student changes skills, education or preferences,
 when an administrator changes weights or merges skills, and nightly (02:00 UTC) for all published opportunities.
+
+Notifications follow the side that changed. A publication (or a requirements change) notifies each matching student
+individually. A student-side change (profile, skills, approved CV skills, or **Refresh** on recommendations) sends one
+summary notification and, with instant email alerts on, one `new_matches` email covering every opportunity the
+student had not yet been told about, so a student who joins after opportunities were published still hears about
+them. Both paths share the same history, so no opportunity is announced twice for the same `match_version`. The
+nightly recalculation does not notify.

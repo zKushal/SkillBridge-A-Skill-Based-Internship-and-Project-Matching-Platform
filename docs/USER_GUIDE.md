@@ -5,8 +5,10 @@
 ### Create an account
 1. Go to **Sign up > Student** and fill in your details. Passwords need at least 10 characters and 3 of: lowercase,
    uppercase, digit, symbol.
-2. Open the verification email and click the link. Until you verify, you can browse but cannot apply, get
-   recommendations or message organizations. Lost the email? Use **Resend email** in the banner on your dashboard.
+2. Click **Continue: email me a code**. SkillBridge emails a 6-digit code to the address you entered; enter it to
+   create the account. The account exists only once the code is confirmed, so only real, reachable addresses can
+   register. The code expires after 10 minutes and allows 5 wrong tries; use **Resend code** (after 60 seconds) for a
+   new one, which replaces the old one.
 
 ### Build your profile
 - **My profile**: headline, about, location, links, education, experience, projects and certifications. The dashboard
@@ -15,8 +17,13 @@
 - **My skills**: type a skill and pick a proficiency. Common spellings are recognised (JS → JavaScript). Adding the
   same skill twice is refused; edit the proficiency instead. Link projects, experience or certifications to skills:
   evidenced skills count fully, self-reported ones count at 90% in matching.
-- **Resumes**: upload PDF or DOCX (max 10 MB). SkillBridge extracts suggested skills, education and experience. Nothing
-  is added until you review and approve each suggestion.
+- **Resumes**: upload PDF or DOCX (max 10 MB). SkillBridge extracts suggested skills, education and experience and
+  sends you a notification listing the new skills it found. Nothing is added until you review and approve each
+  suggestion.
+- **Match notifications**: whenever your skills or profile change (including approving skills from your CV), your
+  matches are recalculated. If opportunities that you have not been told about match above your minimum score, you
+  get one notification summarising them, and one email if email and instant match alerts are on in **Notification
+  settings**. Daily or weekly frequency puts them in the digest instead.
 - **Settings**: profile visibility (public, verified organizations only, or private), whether organizations can find you
   in candidate search, job preferences, notification preferences (email on/off, minimum match score for alerts, instant
   / daily / weekly), password, active sessions, account deactivation.

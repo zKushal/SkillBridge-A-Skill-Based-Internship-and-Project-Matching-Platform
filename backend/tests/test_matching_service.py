@@ -145,3 +145,45 @@ def test_in_app_notification_read_flow(api_factory, outbox, db):
     register_student(other, outbox)
     assert other.post(f"/notifications/{items[0]['id']}/read").status_code == 404
     assert db.scalar(select(func.count()).select_from(Notification)) >= 1
+
+
+def test_student_who_joins_after_publication_is_notified_once(api_factory, outbox, db):
+    """Matches found from the student's side (new profile / skills / approved CV skills) are announced too."""
+    prov, p, _ = verified_provider(api_factory, outbox)
+    o = _publish(prov, p["org_id"])
+    late = api_factory()
+    s = register_student(late, outbox, name="Late Joiner")
+    outbox.clear()
+    add_skills(late, {"Python": "intermediate", "MySQL": "intermediate", "C": "beginner", "Git": "beginner"})
+
+    notes = db.scalars(select(Notification).where(Notification.user_id == s["id"], Notification.category == "match")).all()
+    assert len(notes) == 1 and o["title"] in notes[0].title
+    emails = [m for m in outbox if m["to"] == s["email"] and "your profile" in m["subject"]]
+    assert len(emails) == 1 and o["title"] in emails[0]["text"]
+    assert db.scalar(select(func.count()).select_from(MatchNotificationHistory).where(
+        MatchNotificationHistory.student_id == s["id"], MatchNotificationHistory.channel == "in_app")) == 1
+
+    # more profile changes, a manual refresh, and a later re-publication pass of the same listing do not repeat it
+    add_skills(late, {"Docker": "beginner"})
+    late.post("/recommendations/refresh")
+    from app.matching.service import match_opportunity
+
+    match_opportunity(db, o["id"], notify_students=True)
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(Notification).where(
+        Notification.user_id == s["id"], Notification.category == "match")) == 1
+    assert len([m for m in outbox if m["to"] == s["email"] and "match" in m["subject"].lower()]) == 1
+
+
+def test_student_side_matches_respect_email_preferences(api_factory, outbox, db):
+    prov, p, _ = verified_provider(api_factory, outbox)
+    _publish(prov, p["org_id"])
+    stu = api_factory()
+    s = register_student(stu, outbox)
+    stu.put("/notifications/preferences", json={"email_enabled": False})
+    outbox.clear()
+    add_skills(stu, {"Python": "intermediate", "MySQL": "intermediate"})
+    # in-app notification only
+    assert db.scalar(select(func.count()).select_from(Notification).where(
+        Notification.user_id == s["id"], Notification.category == "match")) == 1
+    assert [m for m in outbox if m["to"] == s["email"]] == []

@@ -32,6 +32,7 @@ class StudentRegister(_PasswordPair):
     phone: str = Field(min_length=5, max_length=40, pattern=r"^[0-9+()\-\s]+$")
     country: str = Field(min_length=2, max_length=100)
     location: str = Field(min_length=2, max_length=200)
+    otp: str = Field(pattern=r"^\s*\d{6}\s*$", description="6-digit code emailed by /auth/register/student/send-otp")
     accept_terms: bool
 
     @field_validator("accept_terms")

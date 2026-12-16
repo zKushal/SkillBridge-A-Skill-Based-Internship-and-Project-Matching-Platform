@@ -1,6 +1,7 @@
 """Import every model so SQLAlchemy metadata and Alembic see all tables."""
 from app.models.base import Base  # noqa: F401
 from app.models.auth import (  # noqa: F401
+    EmailOtp,
     EmailVerificationToken,
     LoginHistory,
     PasswordResetToken,
