@@ -94,7 +94,7 @@ existing session and blocks login.
 
 ## Tests passed (actual runs on 15 December 2026)
 
-- Backend: **120 passed, 0 failed** (`python -m pytest tests/`, Python 3.13, PostgreSQL 16 + pgvector 0.6), 16 Dec 2026.
+- Backend: **126 passed, 0 failed** (`python -m pytest tests/`, Python 3.13, PostgreSQL 16 + pgvector 0.6), 16 Dec 2026.
 - End-to-end (16 Dec 2026): **10 passed** against local processes (uvicorn, `next dev`, Mailpit 1.35), after the
   registration-code and match-notification changes.
 - Frontend unit: **17 passed** (`npm test`). TypeScript `tsc --noEmit`: no errors. `next build`: success.

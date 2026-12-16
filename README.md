@@ -41,7 +41,34 @@ time. Never commit `.env`.
 |---|---|
 | http://localhost:3000 | Web app |
 | http://localhost:8000/docs | Interactive API documentation |
-| http://localhost:8025 | Mailpit (all outgoing email in local development) |
+| http://localhost:8025 | Mailpit (all outgoing email, unless real SMTP is set in `.env`) |
+
+### Sending real email (Gmail or another provider)
+
+By default every email, including registration verification codes, goes to Mailpit and never reaches a real inbox.
+To deliver real email, edit the email block in your local `.env` (never commit it):
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=yourname@gmail.com
+SMTP_PASSWORD=your16letterapppassword
+SMTP_TLS=true
+SMTP_SSL=false
+EMAIL_FROM=SkillBridge <yourname@gmail.com>
+```
+
+For Gmail, `SMTP_PASSWORD` must be an **app password**: turn on 2-Step Verification for the Google account, then create
+one at https://myaccount.google.com/apppasswords. Your normal Gmail password is refused. Other providers work the same
+way (port 587 with `SMTP_TLS=true`, or port 465 with `SMTP_SSL=true`).
+
+Apply and check:
+```
+docker compose up -d backend worker beat
+docker compose exec backend python -m app.cli send-test-email --to yourname@gmail.com
+```
+Failed deliveries and their errors are listed in Admin > Emails. Set the values back to `mailpit` / `1025` /
+`SMTP_TLS=false` to return to Mailpit.
 
 ### Optional demo data
 

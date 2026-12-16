@@ -13,6 +13,15 @@ from app.core.errors import register_error_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
+
+def _log_email_target() -> None:
+    from app.services.email import smtp_summary
+
+    logging.getLogger("skillbridge.email").info("Email delivery: %s", smtp_summary())
+
+
+_log_email_target()
+
 app = FastAPI(
     title="SkillBridge API",
     version="1.0.0",

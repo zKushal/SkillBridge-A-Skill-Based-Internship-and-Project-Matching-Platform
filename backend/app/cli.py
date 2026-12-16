@@ -9,6 +9,7 @@
     python -m app.cli init-model              # download / load the embedding model into the local cache
     python -m app.cli expire-opportunities    # run the expiry job once
     python -m app.cli recompute-matches       # recompute all matches
+    python -m app.cli send-test-email --to you@example.com   # check the SMTP settings in .env right now
 """
 from __future__ import annotations
 
@@ -423,6 +424,27 @@ def cmd_recompute(args) -> int:
     return 0
 
 
+def cmd_send_test_email(args) -> int:
+    """Send one message straight through SMTP (no queue), so a wrong host or password shows up immediately."""
+    from app.services.email import _smtp_send, smtp_summary
+
+    print("Sending through", smtp_summary())
+    try:
+        _smtp_send(
+            args.to,
+            "SkillBridge test email",
+            "<p>SkillBridge can send email. Verification codes will arrive like this one.</p>",
+            "SkillBridge can send email. Verification codes will arrive like this one.",
+        )
+    except Exception as exc:  # noqa: BLE001 - shown to the operator
+        print(f"FAILED: {type(exc).__name__}: {exc}")
+        if "535" in str(exc) or "Username and Password not accepted" in str(exc):
+            print("The login was refused. For Gmail, SMTP_PASSWORD must be a 16-letter app password, not your normal password.")
+        return 1
+    print(f"Sent to {args.to}. Check the inbox (and the spam folder).")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.cli", description="SkillBridge management commands")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -448,11 +470,14 @@ def main(argv=None) -> int:
     sub.add_parser("init-model", help="Download/load the embedding model")
     sub.add_parser("expire-opportunities")
     sub.add_parser("recompute-matches")
+    te = sub.add_parser("send-test-email", help="Send one test email with the current SMTP settings")
+    te.add_argument("--to", required=True, help="Recipient address")
     args = ap.parse_args(argv)
     return {
         "create-admin": cmd_create_admin, "bootstrap-admin": cmd_bootstrap_admin, "seed": cmd_seed,
         "demo-data": cmd_demo_data, "remove-demo-data": cmd_remove_demo, "init-model": cmd_init_model,
         "expire-opportunities": cmd_expire, "recompute-matches": cmd_recompute,
+        "send-test-email": cmd_send_test_email,
     }[args.cmd](args)
 
 
