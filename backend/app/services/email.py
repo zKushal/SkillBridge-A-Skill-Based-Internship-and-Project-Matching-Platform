@@ -11,7 +11,7 @@ import ssl
 import uuid
 from datetime import datetime, timezone
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid
+from email.utils import formataddr, make_msgid, parseaddr
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -59,12 +59,39 @@ def queue_email(
     return entry
 
 
+def smtp_password() -> str:
+    """Gmail shows app passwords as four groups ("abcd efgh ijkl mnop"); accept them pasted with spaces."""
+    pw = settings.SMTP_PASSWORD.strip()
+    if settings.SMTP_HOST.strip().lower().endswith(("gmail.com", "googlemail.com")):
+        pw = pw.replace(" ", "")
+    return pw
+
+
+def sender_address() -> str:
+    """The From header. Real providers (Gmail, Outlook, ...) reject or rewrite a From address the login does
+    not own, so while EMAIL_FROM is still the local placeholder, send as the SMTP login instead."""
+    name, addr = parseaddr(settings.EMAIL_FROM)
+    user = settings.SMTP_USER.strip()
+    if user and "@" in user and (not addr or addr.lower().endswith("@skillbridge.local")):
+        return formataddr((name or settings.APP_NAME, user))
+    return settings.EMAIL_FROM
+
+
+def smtp_summary() -> str:
+    """Where email goes, for logs and the test command. Never includes the password."""
+    mode = "SSL" if settings.SMTP_SSL else ("STARTTLS" if settings.SMTP_TLS else "plain")
+    login = f"as {settings.SMTP_USER}" if settings.SMTP_USER else "without login"
+    return f"{settings.SMTP_HOST}:{settings.SMTP_PORT} ({mode}, {login}), From: {sender_address()}"
+
+
 def _smtp_send(to: str, subject: str, html: str, text: str) -> None:
+    sender = sender_address()
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.EMAIL_FROM
+    msg["From"] = sender
     msg["To"] = to
-    msg["Message-ID"] = make_msgid(domain="skillbridge.local")
+    domain = parseaddr(sender)[1].rpartition("@")[2] or "skillbridge.local"
+    msg["Message-ID"] = make_msgid(domain=domain)
     msg.set_content(text)
     msg.add_alternative(html, subtype="html")
     if settings.SMTP_SSL:
@@ -75,7 +102,7 @@ def _smtp_send(to: str, subject: str, html: str, text: str) -> None:
         if settings.SMTP_TLS and not settings.SMTP_SSL:
             server.starttls(context=ssl.create_default_context())
         if settings.SMTP_USER:
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.login(settings.SMTP_USER.strip(), smtp_password())
         server.send_message(msg)
 
 
