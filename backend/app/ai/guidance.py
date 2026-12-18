@@ -5,12 +5,16 @@ Everything here works locally with deterministic rules and the curated taxonomy.
 """
 from __future__ import annotations
 
+import random
 import re
 import uuid
 from collections import Counter
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
+from app.ai import llm
+from app.models.enums import Difficulty
 
 from app.models import (
     Opportunity,
@@ -217,47 +221,233 @@ def roadmap(db: Session, user_id: uuid.UUID, gap: dict) -> dict:
     return {"target": gap["target"], "steps": steps, "notice": GUIDANCE_NOTICE}
 
 
+def _serialize_idea(idea: ProjectIdea, use_skills: set[str], score: float = 5.0) -> dict:
+    uses = sorted(s for s in (idea.required_skills or []) + (idea.technologies or []) if s.lower() in use_skills)
+    new = sorted({s for s in (idea.skills_learned or []) + (idea.technologies or []) if s.lower() not in use_skills})
+    return {
+        "id": str(idea.id),
+        "title": idea.title,
+        "problem_statement": idea.problem_statement,
+        "description": idea.description,
+        "technologies": idea.technologies or [],
+        "required_skills": idea.required_skills or [],
+        "difficulty": idea.difficulty.value,
+        "objectives": idea.objectives or [],
+        "modules": idea.modules or [],
+        "development_steps": idea.steps or [],
+        "expected_outcome": idea.expected_outcome,
+        "skills_learned": idea.skills_learned or [],
+        "domain": idea.domain,
+        "personalization": {"uses_your_skills": uses, "new_skills": new[:8], "relevance": round(score, 2)},
+    }
+
+
+_SCENARIOS = [
+    ("Smart Campus", "university students and campus administrators"),
+    ("Local Clinic", "small healthcare clinics and patients"),
+    ("Neighborhood Market", "local shopkeepers and community buyers"),
+    ("Freelance Studio", "independent contractors and small agencies"),
+    ("Civic Feedback", "municipal teams and local residents"),
+    ("Supply Chain", "regional distributors and warehouse managers"),
+    ("Eco-Commute", "daily commuters and transit planners"),
+    ("Event Logistics", "community organizers and venue coordinators"),
+    ("Agri-Connect", "smallholder farmers and local cooperatives"),
+    ("Micro-Learning", "self-paced learners and peer mentors"),
+    ("Hostel & Housing", "student tenants and property managers"),
+    ("Volunteer Dispatch", "non-profit coordinators and field volunteers"),
+    ("Smart Library", "librarians and university researchers"),
+    ("Fleet Maintenance", "logistics operators and vehicle mechanics"),
+    ("Energy Audit", "facility managers and sustainability teams"),
+    ("Micro-Credit", "community savings groups and borrowers"),
+    ("Disaster Alert", "local emergency responders and residents"),
+    ("Tele-Consult", "rural patients and specialist doctors"),
+    ("Skill Exchange", "peer learners and community instructors"),
+    ("Waste & Recycling", "municipal sanitation crews and households"),
+    ("Exam Prep", "competitive exam aspirants and tutors"),
+    ("Inventory Pulse", "retail store owners and suppliers"),
+    ("Job Readiness", "graduating students and career counselors"),
+    ("Water Quality", "environmental monitors and local authorities"),
+    ("Artisan Hub", "local craftspeople and online buyers"),
+]
+
+_SYSTEM_ARCH = {
+    "beginner": [
+        ("Tracker & Dashboard", "a clean CRUD web application with role-based views, search/filtering, and CSV export"),
+        ("Booking & Queue Manager", "an appointment and queue scheduling portal with status notifications and history"),
+        ("Resource Directory & Review Hub", "a searchable directory with ratings, bookmarks, and moderation workflows"),
+    ],
+    "intermediate": [
+        ("Automated Workflow & Analytics Engine", "a multi-role platform with REST APIs, background job processing, and interactive analytics"),
+        ("Real-Time Collaboration & Alert Portal", "an event-driven application with live status updates, audit logs, and automated reporting"),
+        ("Smart Matching & Recommendation Hub", "a data-driven matching platform with scoring rules, saved shortlists, and performance metrics"),
+    ],
+    "advanced": [
+        ("Distributed Event-Driven Microservice Platform", "a fault-tolerant system with async queues, caching, observability, and role-scoped APIs"),
+        ("AI-Assisted Decision & Forecasting Suite", "an end-to-end pipeline combining structured storage, ML/heuristic scoring, and explainable dashboards"),
+        ("Multi-Tenant SaaS Operations Console", "a multi-tenant architecture with isolated data, webhook integrations, and automated SLA monitoring"),
+    ],
+}
+
+
+def _synthesize_unique_ideas(
+    *,
+    skills: list[str],
+    technologies: list[str],
+    learning_goals: list[str],
+    domain: str | None,
+    career_objective: str | None,
+    target_levels: list[str],
+    exclude_titles: set[str],
+    limit_per_level: int,
+) -> list[dict]:
+    domain_label = (domain or "Software").strip()
+    career_label = (career_objective or "software engineering").strip()
+    core_skills = skills or ["Python", "SQL", "React"]
+    tech_stack = list(dict.fromkeys([*core_skills, *technologies, *learning_goals]))[:6]
+    learn_targets = learning_goals or technologies or ["API Design", "Testing", "Deployment"]
+
+    scenarios = list(_SCENARIOS)
+    random.shuffle(scenarios)
+    results: list[dict] = []
+
+    for lvl in target_levels:
+        archs = list(_SYSTEM_ARCH.get(lvl, _SYSTEM_ARCH["beginner"]))
+        random.shuffle(archs)
+        count = 0
+        for scen_name, audience in scenarios:
+            if count >= limit_per_level:
+                break
+            arch_name, arch_desc = archs[count % len(archs)]
+            title = f"{scen_name} {arch_name} ({domain_label})"
+            if title.lower() in exclude_titles:
+                continue
+            exclude_titles.add(title.lower())
+            count += 1
+            results.append({
+                "title": title,
+                "domain": domain_label.lower()[:80],
+                "difficulty": lvl,
+                "problem_statement": f"{audience.capitalize()} struggle with fragmented spreadsheets and manual coordination in {domain_label.lower()}.",
+                "description": (
+                    f"Build {arch_desc} tailored for {audience}, using {', '.join(core_skills[:3])}"
+                    + (f" while learning {', '.join(learn_targets[:2])}" if learn_targets else "")
+                    + f". Designed to strengthen your portfolio toward {career_label}."
+                ),
+                "technologies": tech_stack,
+                "required_skills": core_skills[:5],
+                "objectives": [
+                    f"Design a clean data model and APIs using {', '.join(core_skills[:2])}.",
+                    f"Implement core {lvl}-level workflows for {audience}.",
+                    f"Practice {', '.join(learn_targets[:2])} with automated tests.",
+                ],
+                "modules": [
+                    "Authentication & Role-Based Access",
+                    f"Core {scen_name} Management Module",
+                    "Search, Filtering & Analytics View",
+                    "Testing & Deployment Pipeline",
+                ],
+                "development_steps": [
+                    f"Set up repository, database schema, and environment with {', '.join(tech_stack[:3])}.",
+                    "Build and test the core backend endpoints and validation rules.",
+                    "Implement the responsive frontend views and connect them to the API.",
+                    "Add unit/integration tests and deploy a live demo with README documentation.",
+                ],
+                "expected_outcome": f"A deployed, portfolio-ready {lvl} {domain_label} project demonstrating {', '.join(tech_stack[:4])}.",
+                "skills_learned": learn_targets[:5],
+                "career_objectives": [career_label[:80]],
+            })
+    return results
+
+
 def generate_project_ideas(db: Session, user_id: uuid.UUID, *, skills: list[str], domain: str | None,
                            difficulty: str | None, career_objective: str | None, technologies: list[str],
-                           learning_goals: list[str], limit_per_level: int = 3) -> dict:
+                           learning_goals: list[str], limit_per_level: int = 20) -> dict:
     profile_skills = [s.skill.name for s in student_skill_map(db, user_id).values()]
-    use_skills = {s.lower() for s in (skills or profile_skills)}
-    techs = {t.lower() for t in technologies}
-    goals = {g.lower() for g in learning_goals}
-    ideas = db.scalars(select(ProjectIdea).where(ProjectIdea.is_published.is_(True), ProjectIdea.generated_for.is_(None))).all()
+    effective_skills = skills or profile_skills
+    use_skills = {s.lower() for s in effective_skills}
+
+    target_levels = [difficulty] if difficulty in ("beginner", "intermediate", "advanced") else ["beginner", "intermediate", "advanced"]
+    existing_titles = {
+        t.lower()
+        for t in db.scalars(select(ProjectIdea.title).where(ProjectIdea.generated_for == user_id)).all()
+    }
+
+    generated_raw: list[dict] = []
+    source_label = "ai"
+
+    if llm.available():
+        prompt = (
+            f"Generate {limit_per_level} unique, real-world project ideas for EACH of these difficulty levels: {', '.join(target_levels)}.\n"
+            f"Student skills to use: {', '.join(effective_skills) or 'general programming'}.\n"
+            f"Preferred technologies/skills to learn: {', '.join(technologies + learning_goals) or 'modern web/cloud'}.\n"
+            f"Domain: {domain or 'Software'}.\n"
+            f"Career objective: {career_objective or 'Software Engineer'}.\n"
+            f"DO NOT repeat or closely paraphrase any of these previously generated titles: {', '.join(sorted(existing_titles)[:40]) or 'none'}.\n"
+            "Return JSON with key 'ideas' containing a list of objects, each with: "
+            "title, domain, difficulty (one of beginner/intermediate/advanced), problem_statement, description, "
+            "technologies (list), required_skills (list), objectives (list), modules (list), development_steps (list), "
+            "expected_outcome (string), skills_learned (list)."
+        )
+        res = llm.complete_json(
+            "You are an expert technical mentor who designs unique, practical, real-world software project ideas.",
+            prompt,
+        )
+        if res and isinstance(res.get("ideas"), list):
+            for item in res["ideas"]:
+                title = str(item.get("title") or "").strip()
+                lvl = str(item.get("difficulty") or "").lower()
+                if title and title.lower() not in existing_titles and lvl in target_levels:
+                    existing_titles.add(title.lower())
+                    generated_raw.append(item)
+            source_label = "llm"
+
+    if not generated_raw:
+        generated_raw = _synthesize_unique_ideas(
+            skills=effective_skills,
+            technologies=technologies,
+            learning_goals=learning_goals,
+            domain=domain,
+            career_objective=career_objective,
+            target_levels=target_levels,
+            exclude_titles=existing_titles,
+            limit_per_level=limit_per_level,
+        )
+        source_label = "generated"
+
     levels: dict[str, list[dict]] = {"beginner": [], "intermediate": [], "advanced": []}
-    for idea in ideas:
-        req = {s.lower() for s in idea.required_skills}
-        tech = {s.lower() for s in idea.technologies}
-        learned = {s.lower() for s in idea.skills_learned}
-        score = 0.0
-        score += 3 * len(use_skills & (req | tech)) / max(1, len(req | tech))
-        score += 1.5 * len(techs & tech)
-        score += 2 * len(goals & (learned | tech))
-        if domain and domain.lower() in (idea.domain.lower(), (idea.title + idea.description).lower()):
-            score += 2
-        elif domain and domain.lower() in {"software", "ai/software"} and idea.domain in ("web", "ai"):
-            score += 1.5
-        if career_objective and any(career_objective.lower() in c.lower() or c.lower() in career_objective.lower() for c in idea.career_objectives):
-            score += 1.5
-        if difficulty and idea.difficulty.value == difficulty:
-            score += 1
-        if score <= 0:
-            continue
-        uses = sorted(s for s in idea.required_skills + idea.technologies if s.lower() in use_skills)
-        new = sorted({s for s in idea.skills_learned + idea.technologies if s.lower() not in use_skills})
-        levels[idea.difficulty.value].append({
-            "id": str(idea.id), "title": idea.title, "problem_statement": idea.problem_statement,
-            "description": idea.description, "technologies": idea.technologies, "required_skills": idea.required_skills,
-            "difficulty": idea.difficulty.value, "objectives": idea.objectives, "modules": idea.modules,
-            "development_steps": idea.steps, "expected_outcome": idea.expected_outcome,
-            "skills_learned": idea.skills_learned, "domain": idea.domain,
-            "personalization": {"uses_your_skills": uses, "new_skills": new[:8], "relevance": round(score, 2)},
-        })
-    for k in levels:
-        levels[k].sort(key=lambda x: (-x["personalization"]["relevance"], x["title"]))
-        levels[k] = levels[k][:limit_per_level]
-    return {"levels": levels, "notice": GUIDANCE_NOTICE, "source": "curated templates personalised to your profile"}
+    for item in generated_raw:
+        lvl_str = str(item.get("difficulty") or "beginner").lower()
+        if lvl_str not in levels:
+            lvl_str = target_levels[0]
+        idea = ProjectIdea(
+            title=str(item["title"])[:200],
+            problem_statement=str(item.get("problem_statement") or ""),
+            description=str(item.get("description") or ""),
+            domain=str(item.get("domain") or domain or "software")[:80],
+            difficulty=Difficulty(lvl_str),
+            technologies=list(item.get("technologies") or [])[:10],
+            required_skills=list(item.get("required_skills") or [])[:10],
+            objectives=list(item.get("objectives") or [])[:6],
+            modules=list(item.get("modules") or [])[:6],
+            steps=list(item.get("development_steps") or item.get("steps") or [])[:8],
+            expected_outcome=str(item.get("expected_outcome") or ""),
+            skills_learned=list(item.get("skills_learned") or [])[:10],
+            career_objectives=list(item.get("career_objectives") or ([career_objective[:80]] if career_objective else [])),
+            is_published=False,
+            source=source_label,
+            created_by=user_id,
+            generated_for=user_id,
+        )
+        db.add(idea)
+        db.flush()
+        levels[lvl_str].append(_serialize_idea(idea, use_skills, score=5.0))
+
+    db.commit()
+    return {
+        "levels": levels,
+        "notice": GUIDANCE_NOTICE,
+        "source": "AI-generated unique project ideas" if source_label == "llm" else "AI-personalised unique project ideas",
+    }
 
 
 # ------------------------------------------------------------------ writing assistants (rule-based)

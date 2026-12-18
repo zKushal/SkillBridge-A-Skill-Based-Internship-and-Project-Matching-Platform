@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
 import { passwordProblems } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, PasswordInput } from "@/components/ui/form";
 import { Alert, Spinner } from "@/components/ui/misc";
 import { AuthCard } from "@/components/common/auth-card";
 
@@ -33,8 +33,8 @@ function Reset() {
         }}>
           {!token && <Alert tone="red">The reset link is incomplete. Request a new one.</Alert>}
           {msg && !msg.ok && <Alert tone="red">{msg.text}</Alert>}
-          <Field label="New password" htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><Input id="pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-          <Field label="Confirm new password" htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><Input id="pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <Field label="New password" htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="pw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label="Confirm new password" htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           <Button className="w-full" type="submit" loading={busy} disabled={!token}>Reset password</Button>
         </form>
       )}

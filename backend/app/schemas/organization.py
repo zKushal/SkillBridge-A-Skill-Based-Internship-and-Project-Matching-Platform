@@ -52,7 +52,7 @@ class OrgPublic(ORM):
 class OrgPrivate(OrgPublic):
     registration_number: str | None
     pan_vat_number: str | None
-    official_email: str
+    official_email: str | None
     contact_phone: str | None
     address: str | None
     province: str | None

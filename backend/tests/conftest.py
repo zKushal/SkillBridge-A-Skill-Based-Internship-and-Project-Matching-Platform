@@ -224,19 +224,19 @@ def register_provider(api: Api, outbox, email: str | None = None, org_name="Acme
     import json
 
     email = email or f"hr-{uuid.uuid4().hex[:8]}@acme.example"
+    send = api.post("/auth/register/provider/send-otp", json={"email": email})
+    assert send.status_code == 200, send.text
+    code = otp_from(outbox, email)
     data = {"full_name": "Hari Recruiter", "email": email, "phone": "+977 9800000002", "password": PASSWORD,
             "confirm_password": PASSWORD, "organization_name": org_name, "organization_type": "company",
             "registration_number": "REG-12345", "pan_vat_number": "600000001", "website": "https://acme.example",
-            "description": "Acme builds software products for local businesses and NGOs.", "address": "Baneshwor",
+            "description": "Acme builds software products for local businesses and NGOs.", "address": "Baneshwor", "otp": code,
             "country": "Nepal", "province": "Bagmati", "city": "Kathmandu", "industry": "Software", "accept_terms": True}
     files = {"registration_certificate": ("certificate.pdf", tiny_pdf(), "application/pdf"),
              "logo": ("logo.png", tiny_png(), "image/png")}
     r = api.c.post("/api/v1/auth/register/provider", data={"data": json.dumps(data)}, files=files)
     assert r.status_code == 201, r.text
     me = r.json()
-    if verify:
-        tok = token_from(outbox, "verify-email", email)
-        assert api.post("/auth/verify-email", json={"token": tok}).status_code == 200
     return {"email": email, "org_id": me["memberships"][0]["organization_id"], **me}
 
 

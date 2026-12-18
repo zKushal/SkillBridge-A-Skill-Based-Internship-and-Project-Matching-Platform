@@ -70,6 +70,7 @@ def ensure_email_free(db: Session, email: str) -> None:
 
 # ---------------------------------------------------------------- email one-time codes
 OTP_STUDENT = "student_registration"
+OTP_PROVIDER = "provider_registration"
 
 
 def _otp_hash(email: str, purpose: str, code: str) -> str:
@@ -191,8 +192,11 @@ def unique_org_slug(db: Session, name: str) -> str:
 
 
 def register_provider(db: Session, data) -> tuple[User, Organization]:
+    check_registration_otp(db, data.email, data.otp, OTP_PROVIDER)
     u = create_user(db, email=data.email, full_name=data.full_name, password=data.password, phone=data.phone,
                     country=data.country, location=data.city)
+    u.email_verified_at = now()
+    u.status = AccountStatus.ACTIVE
     add_role(db, u, RoleName.PROVIDER)
     org = Organization(
         name=data.organization_name.strip(),
@@ -214,10 +218,10 @@ def register_provider(db: Session, data) -> tuple[User, Organization]:
         verification_status=OrgVerificationStatus.PENDING_EMAIL,
         created_by=u.id,
     )
+    org.verification_status = OrgVerificationStatus.EMAIL_VERIFIED
     db.add(org)
     db.flush()
     db.add(OrganizationMember(organization_id=org.id, user_id=u.id, role="owner", job_title=data.job_title))
-    issue_verification(db, u)
     queue_email(db, to=u.email, template="welcome_provider", context={"name": u.full_name, "org": org.name}, user_id=u.id)
     return u, org
 

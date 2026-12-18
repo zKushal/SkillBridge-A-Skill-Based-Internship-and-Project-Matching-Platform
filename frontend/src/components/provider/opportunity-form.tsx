@@ -9,6 +9,7 @@ import { COMPENSATIONS, EDUCATION_LEVELS, EXPERIENCE_LEVELS, OPPORTUNITY_TYPES, 
 import { label } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { CountrySelect } from "@/components/ui/country-phone";
 import { Alert, Badge, Card, CardBody, CardHeader } from "@/components/ui/misc";
 import { SkillAutocomplete } from "@/components/common/skill-autocomplete";
 
@@ -133,7 +134,10 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
         {sel("compensation", "Compensation", COMPENSATIONS)}
         {v.compensation !== "unpaid" && <>{t("compensation_min", "Minimum", { type: "number", min: 0 })}{t("compensation_max", "Maximum", { type: "number", min: 0 })}{t("currency", "Currency", { maxLength: 3 })}{sel("pay_frequency", "Pay frequency", PAY_FREQUENCIES, true)}</>}
         {sel("work_arrangement", "Work arrangement", WORK_ARRANGEMENTS)}
-        {t("location", "Location label")}{t("city", "City")}{t("country", "Country")}
+        {t("location", "Location label")}{t("city", "City")}
+        <Field label="Country" htmlFor="country">
+          <CountrySelect id="country" includeEmpty value={String(v.country ?? "")} onChange={(e) => set("country", e.target.value)} />
+        </Field>
         {t("duration", "Duration", { placeholder: "6 months" })}{t("duration_months", "Duration (months)", { type: "number", min: 0 })}{t("working_hours", "Working hours")}
         {t("start_date", "Start date", { type: "date" })}{t("application_deadline", "Application deadline", { type: "datetime-local" })}
       </CardBody></Card>

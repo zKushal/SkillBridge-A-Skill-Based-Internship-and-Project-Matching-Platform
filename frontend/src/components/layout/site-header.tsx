@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { GraduationCap } from "lucide-react";
 import { homeFor, useMe } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { MaintenanceBanner, SupportEmail } from "@/lib/public-settings";
 
-export function Logo() {
+export function Logo({ href = "/" }: { href?: string }) {
   return (
-    <Link href="/" className="flex items-center gap-2 font-bold text-slate-900">
+    <Link href={href} className="flex items-center gap-2 font-bold text-slate-900">
       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white"><GraduationCap className="h-5 w-5" /></span>
       SkillBridge
     </Link>
@@ -16,16 +17,31 @@ export function Logo() {
 
 export function SiteHeader() {
   const { data: me } = useMe();
+  const pathname = usePathname();
+  const navLinks = [
+    { href: "/opportunities", label: "Opportunities" },
+    { href: "/organizations", label: "Organizations" },
+    { href: "/projects", label: "Projects" },
+    { href: "/project-ideas", label: "Project ideas" },
+  ];
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
       <MaintenanceBanner />
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4">
-        <Logo />
-        <nav className="hidden gap-5 text-sm font-medium text-slate-600 md:flex" aria-label="Site">
-          <Link href="/opportunities" className="hover:text-slate-900">Opportunities</Link>
-          <Link href="/organizations" className="hover:text-slate-900">Organizations</Link>
-          <Link href="/projects" className="hover:text-slate-900">Projects</Link>
-          <Link href="/project-ideas" className="hover:text-slate-900">Project ideas</Link>
+        <Logo href={me ? homeFor(me) : "/"} />
+        <nav className="hidden gap-2 text-sm font-medium text-slate-600 md:flex" aria-label="Site">
+          {navLinks.map((n) => {
+            const active = pathname === n.href || pathname.startsWith(n.href + "/");
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`rounded-md px-2.5 py-1.5 transition ${active ? "bg-brand-50 text-brand-700" : "hover:bg-slate-50 hover:text-slate-900"}`}
+              >
+                {n.label}
+              </Link>
+            );
+          })}
         </nav>
         <div className="flex-1" />
         {me ? (

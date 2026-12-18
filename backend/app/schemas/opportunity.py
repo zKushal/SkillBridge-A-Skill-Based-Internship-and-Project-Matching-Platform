@@ -81,6 +81,8 @@ class OpportunityIn(BaseModel):
     start_date: date | None = None
     application_deadline: datetime | None = None
     application_instructions: str | None = Field(default=None, max_length=5000)
+    source_url: str | None = Field(default=None, max_length=2000)
+    source_published_at: datetime | None = None
     contact_person: str | None = Field(default=None, max_length=200)
     contact_email: EmailStr | None = None
     skills: list[SkillReqIn] = Field(default_factory=list, max_length=40)

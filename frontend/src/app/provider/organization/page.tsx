@@ -7,6 +7,8 @@ import { ORG_TYPES } from "@/lib/types";
 import { label } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { CountrySelect, PhoneInput } from "@/components/ui/country-phone";
+import { validatePhoneNumber } from "@/lib/countries";
 import { Alert, Card, CardBody, CardHeader, ErrorState, PageHeader, Spinner } from "@/components/ui/misc";
 import { UploadButton } from "@/components/common/crud-section";
 import { WithOrg } from "@/components/common/org-guard";
@@ -46,20 +48,35 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       <Card><CardHeader title="Details" description={o.verification_status === "verified" ? "Changing legal details may require re-verification by an administrator." : undefined} /><CardBody>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setErr(null); save.mutate(); }}>
+        <form className="space-y-4" onSubmit={(e) => {
+          e.preventDefault();
+          setErr(null);
+          const phoneErr = validatePhoneNumber(v.contact_phone, false);
+          if (phoneErr) { setErr(phoneErr); return; }
+          save.mutate();
+        }}>
           {err && <Alert tone="red">{err}</Alert>}
           {!canEdit && <Alert tone="blue">Your role can view but not edit the organization profile.</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            {t("name", "Name")}
-            <Field label="Type" htmlFor="org_type"><Select id="org_type" disabled={!canEdit} value={v.org_type || ""} onChange={(e) => setV({ ...v, org_type: e.target.value })}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
+            <Field label="Name" htmlFor="name" required><Input id="name" disabled={!canEdit} value={v.name || ""} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
+            <Field label="Type" htmlFor="org_type" required><Select id="org_type" disabled={!canEdit} value={v.org_type || ""} onChange={(e) => setV({ ...v, org_type: e.target.value })}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
             {t("industry", "Industry")}
             <Field label="Company size" htmlFor="company_size"><Select id="company_size" disabled={!canEdit} value={v.company_size || ""} onChange={(e) => setV({ ...v, company_size: e.target.value })}><option value="">—</option>{["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"].map((x) => <option key={x}>{x}</option>)}</Select></Field>
             {t("registration_number", "Registration number")}{t("pan_vat_number", "PAN / VAT")}
             {t("website", "Website", { type: "url" })}{t("established_date", "Established", { type: "date" })}
-            {t("official_email", "Official email", { type: "email" })}{t("contact_phone", "Contact phone")}
-            {t("address", "Address")}{t("city", "City")}{t("province", "Province")}{t("country", "Country")}{t("postal_code", "Postal code")}
+            {t("official_email", "Official email", { type: "email" })}
+            <Field label="Contact phone" htmlFor="contact_phone">
+              <PhoneInput id="contact_phone" disabled={!canEdit} value={v.contact_phone || ""} onChange={(val) => setV({ ...v, contact_phone: val })} defaultCountryName={v.country || "Nepal"} />
+            </Field>
+            <Field label="Address" htmlFor="address" required><Input id="address" disabled={!canEdit} value={v.address || ""} onChange={(e) => setV({ ...v, address: e.target.value })} /></Field>
+            <Field label="City" htmlFor="city" required><Input id="city" disabled={!canEdit} value={v.city || ""} onChange={(e) => setV({ ...v, city: e.target.value })} /></Field>
+            {t("province", "Province")}
+            <Field label="Country" htmlFor="country" required>
+              <CountrySelect id="country" disabled={!canEdit} value={v.country || "Nepal"} onChange={(e) => setV({ ...v, country: e.target.value })} />
+            </Field>
+            {t("postal_code", "Postal code")}
           </div>
-          <Field label="Description" htmlFor="description"><Textarea id="description" rows={5} disabled={!canEdit} value={v.description || ""} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
+          <Field label="Description" htmlFor="description" required><Textarea id="description" rows={5} disabled={!canEdit} value={v.description || ""} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-3">
             {(["linkedin", "facebook", "twitter"] as const).map((k) => <Field key={k} label={label(k)} htmlFor={k}><Input id={k} type="url" disabled={!canEdit} value={social[k]} onChange={(e) => setSocial({ ...social, [k]: e.target.value })} placeholder="https://" /></Field>)}
           </div>

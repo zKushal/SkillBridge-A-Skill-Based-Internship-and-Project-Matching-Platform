@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,14 +11,19 @@ import type { Me } from "@/lib/auth";
 import { applyServerErrors } from "@/lib/forms";
 import { passwordField } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Input } from "@/components/ui/form";
+import { Checkbox, Field, Input, PasswordInput } from "@/components/ui/form";
 import { Alert } from "@/components/ui/misc";
+import { CountrySelect, PhoneInput } from "@/components/ui/country-phone";
+import { validatePhoneNumber } from "@/lib/countries";
 import { AuthCard } from "@/components/common/auth-card";
 
 const schema = z.object({
   full_name: z.string().min(2, "Enter your full name"),
   email: z.string().email("Enter a valid email"),
-  phone: z.string().regex(/^[0-9+()\-\s]{5,40}$/, "Enter a valid phone number"),
+  phone: z.string().superRefine((val, ctx) => {
+    const err = validatePhoneNumber(val, true);
+    if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+  }),
   country: z.string().min(2, "Required"),
   location: z.string().min(2, "Required"),
   password: passwordField,
@@ -41,8 +46,8 @@ export default function RegisterStudent() {
   const [info, setInfo] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [wait, setWait] = React.useState(0);
-  const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<F>({
-    resolver: zodResolver(schema), defaultValues: { country: "Nepal", accept_terms: false },
+  const { register, control, watch, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<F>({
+    resolver: zodResolver(schema), defaultValues: { country: "Nepal", phone: "", accept_terms: false },
   });
   React.useEffect(() => {
     if (wait <= 0) return;
@@ -128,21 +133,46 @@ export default function RegisterStudent() {
       <Input id={name} {...register(name)} aria-invalid={!!errors[name]} {...props} />
     </Field>
   );
+  const fp = (name: keyof F, labelText: string, autoComplete: string) => (
+    <Field label={labelText} htmlFor={name} error={errors[name]?.message as string | undefined} required>
+      <PasswordInput id={name} autoComplete={autoComplete} {...register(name)} aria-invalid={!!errors[name]} />
+    </Field>
+  );
   return (
     <AuthCard title="Student registration" subtitle="We will email you a 6-digit code to confirm your address before creating your account.">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {error && <Alert tone="red">{error}</Alert>}
         {f("full_name", "Full name", { autoComplete: "name" })}
         {f("email", "Email", { type: "email", autoComplete: "email" })}
-        {f("phone", "Phone number", { type: "tel", autoComplete: "tel" })}
-        <div className="grid gap-4 sm:grid-cols-2">{f("country", "Country")}{f("location", "City / location")}</div>
-        {f("password", "Password", { type: "password", autoComplete: "new-password" })}
-        {f("confirm_password", "Confirm password", { type: "password", autoComplete: "new-password" })}
+        <Field label="Phone number" htmlFor="phone" error={errors.phone?.message} required>
+          <Controller
+            name="phone"
+            control={control}
+            render={({ field }) => (
+              <PhoneInput
+                id="phone"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                defaultCountryName={watch("country")}
+                aria-invalid={!!errors.phone}
+              />
+            )}
+          />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Country" htmlFor="country" error={errors.country?.message} required>
+            <CountrySelect id="country" {...register("country")} aria-invalid={!!errors.country} />
+          </Field>
+          {f("location", "City / location")}
+        </div>
+        {fp("password", "Password", "new-password")}
+        {fp("confirm_password", "Confirm password", "new-password")}
         <Field error={errors.accept_terms?.message}>
           <Checkbox {...register("accept_terms")} label={<>I accept the <Link href="/terms" className="text-brand-700 underline" target="_blank">terms of use</Link> and <Link href="/privacy" className="text-brand-700 underline" target="_blank">privacy policy</Link>.</>} />
         </Field>
-        <Button type="submit" className="w-full" loading={isSubmitting}>Continue: email me a code</Button>
-        <p className="text-center text-sm text-slate-500">Already registered? <Link href="/login" className="text-brand-700 hover:underline">Log in</Link></p>
+        <Button type="submit" className="w-full" loading={isSubmitting}>Continue</Button>
+        <p className="text-center text-sm text-slate-500">Already registered? <Link href="/login?as=student" className="text-brand-700 hover:underline">Log in</Link></p>
       </form>
     </AuthCard>
   );

@@ -46,6 +46,7 @@ class StudentRegister(_PasswordPair):
 class ProviderRegister(_PasswordPair):
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
+    otp: str = Field(pattern=r"^\s*\d{6}\s*$", description="6-digit code emailed by /auth/register/provider/send-otp")
     phone: str = Field(min_length=5, max_length=40, pattern=r"^[0-9+()\-\s]+$")
     job_title: str | None = Field(default=None, max_length=120)
     organization_name: str = Field(min_length=2, max_length=200)

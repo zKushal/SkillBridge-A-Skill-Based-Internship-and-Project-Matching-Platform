@@ -91,6 +91,8 @@ class Opportunity(UUIDPk, Timestamps, Base):
     start_date: Mapped[date | None] = mapped_column(Date)
     application_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     application_instructions: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(String(2000))
+    source_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     contact_person: Mapped[str | None] = mapped_column(String(200))
     contact_email: Mapped[str | None] = mapped_column(String(320))
     banner_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("stored_files.id", ondelete="SET NULL"))

@@ -76,6 +76,16 @@ def send_student_otp(data: EmailIn, request: Request, db: DB):
     return {"message": f"We sent a 6-digit code to {svc.normalize_email(data.email)}. It expires in {settings.OTP_MINUTES} minutes."}
 
 
+@router.post("/register/provider/send-otp", response_model=Message)
+def send_provider_otp(data: EmailIn, request: Request, db: DB):
+    """Step 1 of provider registration: email a one-time code to the work email."""
+    _limit(request, "otp", settings.RATE_LIMIT_SENSITIVE_PER_HOUR, 3600)
+    _limit(request, "otp-email", 6, 3600, svc.normalize_email(data.email))
+    svc.send_registration_otp(db, data.email, svc.OTP_PROVIDER)
+    db.commit()
+    return {"message": f"We sent a 6-digit code to {svc.normalize_email(data.email)}. It expires in {settings.OTP_MINUTES} minutes."}
+
+
 @router.post("/register/student", response_model=MeOut, status_code=201)
 def register_student(data: StudentRegister, request: Request, response: Response, db: DB):
     _limit(request, "register", settings.RATE_LIMIT_SENSITIVE_PER_HOUR, 3600)

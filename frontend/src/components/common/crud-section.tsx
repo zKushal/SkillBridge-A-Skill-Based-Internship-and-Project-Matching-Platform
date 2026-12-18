@@ -97,12 +97,14 @@ export function CrudForm({ fields, value, onChange, errors = {} }: { fields: Fie
   );
 }
 
-export function CrudSection({ title, description, listUrl, itemUrl, createUrl, queryKey, fields, render, emptyText, extraActions, canCreate = true }: {
+export function CrudSection({ title, description, listUrl, itemUrl, createUrl, queryKey, fields, render, emptyText, extraActions, canCreate = true, fileUpload }: {
   title: string; description?: string; listUrl: string; itemUrl: (id: string) => string; createUrl?: string; queryKey: unknown[];
   fields: FieldDef[]; render: (item: Item) => React.ReactNode; emptyText: string;
   extraActions?: (item: Item) => React.ReactNode; canCreate?: boolean;
+  fileUpload?: { url: (id: string) => string; accept?: string; label?: string };
 }) {
   const qc = useQueryClient();
+  const [file, setFile] = React.useState<File | null>(null);
   const list = useQuery({ queryKey, queryFn: () => api.get<Item[] | { items: Item[] }>(listUrl) });
   const items: Item[] = Array.isArray(list.data) ? list.data : list.data?.items || [];
   const [editing, setEditing] = React.useState<Item | null | "new">(null);
@@ -112,8 +114,16 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
   const [deleting, setDeleting] = React.useState<Item | null>(null);
   const invalidate = () => { qc.invalidateQueries({ queryKey }); qc.invalidateQueries({ queryKey: ["student-analytics"] }); qc.invalidateQueries({ queryKey: ["completion"] }); };
   const save = useMutation({
-    mutationFn: () => editing === "new" ? api.post(createUrl || listUrl, toBody(fields, form)) : api.put(itemUrl((editing as Item).id), toBody(fields, form)),
-    onSuccess: () => { toast.success("Saved"); setEditing(null); invalidate(); },
+    mutationFn: async () => {
+      const saved = await (editing === "new" ? api.post<Item>(createUrl || listUrl, toBody(fields, form)) : api.put<Item>(itemUrl((editing as Item).id), toBody(fields, form)));
+      if (file && fileUpload && saved?.id) {
+        const fd = new FormData();
+        fd.append("file", file);
+        await api.post(fileUpload.url(saved.id), fd);
+      }
+      return saved;
+    },
+    onSuccess: () => { toast.success("Saved"); setFile(null); setEditing(null); invalidate(); },
     onError: (e) => {
       const { byField, general } = serverErrors(fields, e);
       setFieldErrs(byField);
@@ -132,7 +142,7 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
     setFieldErrs((cur) => Object.fromEntries(Object.entries(cur).filter(([k]) => v[k] === form[k])));
     setForm(v);
   };
-  const open = (item: Item | "new") => { setErr(null); setFieldErrs({}); setForm(toForm(fields, item === "new" ? undefined : item)); setEditing(item); };
+  const open = (item: Item | "new") => { setErr(null); setFieldErrs({}); setFile(null); setForm(toForm(fields, item === "new" ? undefined : item)); setEditing(item); };
   return (
     <Card>
       <CardHeader title={title} description={description} action={canCreate && <Button size="sm" onClick={() => open("new")}><Plus /> Add</Button>} />
@@ -153,6 +163,13 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
         footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button loading={save.isPending} onClick={submit}>Save</Button></>}>
         {err && <Alert tone="red" className="mb-4">{err}</Alert>}
         <CrudForm fields={fields} value={form} onChange={change} errors={fieldErrs} />
+        {fileUpload && (
+          <div className="mt-4">
+            <Field label={fileUpload.label || "Upload file"} htmlFor="crud-file">
+              <Input id="crud-file" type="file" accept={fileUpload.accept} onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </Field>
+          </div>
+        )}
       </Dialog>
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title="Delete this item?" destructive confirmLabel="Delete" loading={del.isPending} onConfirm={() => deleting && del.mutate(deleting.id)} />
     </Card>

@@ -22,7 +22,7 @@ class Organization(UUIDPk, Timestamps, Base):
     pan_vat_number: Mapped[str | None] = mapped_column(String(100))
     website: Mapped[str | None] = mapped_column(String(500))
     established_date: Mapped[date | None] = mapped_column(Date)
-    official_email: Mapped[str] = mapped_column(String(320))
+    official_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     contact_phone: Mapped[str | None] = mapped_column(String(40))
     address: Mapped[str | None] = mapped_column(String(300))
     country: Mapped[str | None] = mapped_column(String(100))

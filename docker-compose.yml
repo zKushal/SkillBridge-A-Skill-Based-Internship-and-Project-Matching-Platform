@@ -6,7 +6,7 @@ x-backend-env: &backend-env
   APP_ENV: ${APP_ENV:-local}
   FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
   BACKEND_URL: ${BACKEND_URL:-http://localhost:8000}
-  CORS_ORIGINS: ${FRONTEND_URL:-http://localhost:3000}
+  CORS_ORIGINS: ${FRONTEND_URL:-http://localhost:3000},http://localhost:3001
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-skillbridge}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-skillbridge}
   REDIS_URL: redis://redis:6379/0
   SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -110,6 +110,18 @@ services:
     image: skillbridge-frontend:local
     ports:
       - "127.0.0.1:3000:3000"
+    environment:
+      APP_PANEL_MODE: user
+    depends_on:
+      backend: { condition: service_healthy }
+    restart: unless-stopped
+
+  admin:
+    image: skillbridge-frontend:local
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      APP_PANEL_MODE: admin
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped

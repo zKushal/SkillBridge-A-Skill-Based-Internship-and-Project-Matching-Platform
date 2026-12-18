@@ -168,6 +168,7 @@ def serialize(opp: Opportunity, *, full: bool = False, saved: bool | None = None
             "work_authorization_country": opp.work_authorization_country,
             "onsite_availability_required": opp.onsite_availability_required, "working_hours": opp.working_hours,
             "start_date": opp.start_date, "application_instructions": opp.application_instructions,
+            "source_url": opp.source_url, "source_published_at": opp.source_published_at,
             "contact_person": opp.contact_person, "image_urls": [file_url(i) for i in (opp.image_file_ids or [])],
             "image_file_ids": opp.image_file_ids or [],
             "questions": [{"id": q.id, "question": q.question, "question_type": q.question_type,

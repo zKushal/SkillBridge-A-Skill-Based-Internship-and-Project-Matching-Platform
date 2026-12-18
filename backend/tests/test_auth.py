@@ -92,16 +92,10 @@ def test_duplicate_email_rejected(api, outbox):
 
 
 def test_provider_registration_creates_org_and_private_document(api, outbox, db):
-    p = register_provider(api, outbox, verify=False)
+    p = register_provider(api, outbox)
     assert p["roles"] == ["provider"]
     m = p["memberships"][0]
-    assert m["role"] == "owner" and m["verification_status"] == "pending_email_verification"
-    docs = api.get(f"/organizations/{p['org_id']}/documents")
-    assert docs.status_code == 403  # email not verified yet
-    tok = token_from(outbox, "verify-email", p["email"])
-    api.post("/auth/verify-email", json={"token": tok})
-    me = api.get("/auth/me").json()
-    assert me["memberships"][0]["verification_status"] == "email_verified"
+    assert m["role"] == "owner" and m["verification_status"] == "email_verified"
     docs = api.get(f"/organizations/{p['org_id']}/documents").json()
     assert len(docs) == 1 and docs[0]["document_type"] == "registration_certificate"
     assert "storage_key" not in str(docs) and "/" not in docs[0]["file_name"]

@@ -58,11 +58,11 @@ def test_rejection_requires_reason_and_allows_resubmission(api_factory, outbox):
     assert len(st["requests"]) == 3 and st["can_publish"]
 
 
-def test_cannot_submit_without_email_verification(api_factory, outbox):
+def test_provider_can_submit_after_otp_email_verification(api_factory, outbox):
     prov = api_factory()
-    p = register_provider(prov, outbox, verify=False)
+    p = register_provider(prov, outbox)
     r = prov.post(f"/organization-verification/{p['org_id']}/submit", json={})
-    assert r.status_code == 403
+    assert r.status_code == 200
 
 
 def test_organization_isolation(api_factory, outbox):

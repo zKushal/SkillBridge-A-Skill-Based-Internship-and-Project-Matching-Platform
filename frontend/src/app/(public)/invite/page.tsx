@@ -8,7 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { label, passwordProblems } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, PasswordInput } from "@/components/ui/form";
 import { Alert, ErrorState, Spinner } from "@/components/ui/misc";
 import { AuthCard } from "@/components/common/auth-card";
 
@@ -51,8 +51,8 @@ function Invite() {
           catch (x) { setErr(errorMessage(x)); } finally { setBusy(false); }
         }}>
           <Field label="Full name" htmlFor="n"><Input id="n" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} /></Field>
-          <Field label="Password" htmlFor="p" hint="At least 10 characters with 3 of: lowercase, uppercase, digit, symbol"><Input id="p" type="password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-          <Field label="Confirm password" htmlFor="p2"><Input id="p2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <Field label="Password" htmlFor="p" hint="At least 10 characters with 3 of: lowercase, uppercase, digit, symbol"><PasswordInput id="p" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label="Confirm password" htmlFor="p2"><PasswordInput id="p2" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           <Button className="w-full" type="submit" loading={busy}>Create account and join</Button>
         </form>
       )}

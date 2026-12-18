@@ -263,6 +263,17 @@ def generate(data: GenerateIn, user: StudentUser, db: DB):
     return result
 
 
+@router.get("/project-ideas/generated")
+def generated_ideas_history(user: StudentUser, db: DB):
+    rows = db.scalars(
+        select(ProjectIdea)
+        .where(ProjectIdea.generated_for == user.id)
+        .order_by(ProjectIdea.created_at.desc())
+        .limit(50)
+    ).all()
+    return [_idea(i) for i in rows]
+
+
 @router.get("/project-ideas/saved")
 def saved_ideas(user: StudentUser, db: DB):
     rows = db.execute(select(SavedProjectIdea, ProjectIdea).join(ProjectIdea, ProjectIdea.id == SavedProjectIdea.idea_id)

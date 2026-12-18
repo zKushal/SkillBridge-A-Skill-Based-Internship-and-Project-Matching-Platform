@@ -8,6 +8,8 @@ import { EDUCATION_LEVELS } from "@/lib/types";
 import { fmtDate, label } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { CountrySelect, PhoneInput } from "@/components/ui/country-phone";
+import { getAdminDivisions, NEPAL_PROVINCES, validatePhoneNumber } from "@/lib/countries";
 import { Alert, Badge, Card, CardBody, CardHeader, ErrorState, PageHeader, Spinner } from "@/components/ui/misc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CrudSection, UploadButton, type FieldDef } from "@/components/common/crud-section";
@@ -77,13 +79,21 @@ function BasicInfo() {
       <Card>
         <CardHeader title="Personal and contact details" />
         <CardBody>
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); setErr(null); save.mutate(); }}>
+          <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            setErr(null);
+            const phoneErr = validatePhoneNumber(u.phone, false);
+            if (phoneErr) { setErr(phoneErr); return; }
+            save.mutate();
+          }}>
             {err && <Alert tone="red">{err}</Alert>}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name" htmlFor="full_name" required><Input id="full_name" value={u.full_name || ""} onChange={(e) => setU({ ...u, full_name: e.target.value })} /></Field>
-              <Field label="Phone" htmlFor="phone"><Input id="phone" value={u.phone || ""} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
+              <Field label="Phone" htmlFor="phone" required>
+                <PhoneInput id="phone" value={u.phone || ""} onChange={(val) => setU({ ...u, phone: val })} defaultCountryName={String(v.country || u.country || "Nepal")} />
+              </Field>
               {t("headline", "Professional headline", { placeholder: "e.g. BSc CSIT student interested in backend development" })}
-              <Field label="Highest education" htmlFor="highest_education">
+              <Field label="Highest education" htmlFor="highest_education" required>
                 <Select id="highest_education" value={String(v.highest_education ?? "")} onChange={(e) => setV({ ...v, highest_education: e.target.value })}>
                   <option value="">—</option>{EDUCATION_LEVELS.map((x) => <option key={x} value={x}>{label(x)}</option>)}
                 </Select>
@@ -91,7 +101,51 @@ function BasicInfo() {
             </div>
             <Field label="About me" htmlFor="about" hint="At least 50 characters counts toward profile completion"><Textarea id="about" rows={5} value={String(v.about ?? "")} onChange={(e) => setV({ ...v, about: e.target.value })} /></Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              {t("country", "Country")}{t("province", "Province")}{t("district", "District")}{t("city", "City")}
+              <Field label="Country" htmlFor="country" required>
+                <CountrySelect
+                  id="country"
+                  includeEmpty
+                  value={String(v.country ?? "")}
+                  onChange={(e) => setV({ ...v, country: e.target.value, province: "", district: "", city: "" })}
+                />
+              </Field>
+              {String(v.country ?? "").toLowerCase() === "nepal" ? (
+                <>
+                  <Field label={getAdminDivisions("Nepal").primary} htmlFor="province">
+                    <Select
+                      id="province"
+                      value={String(v.province ?? "")}
+                      onChange={(e) => setV({ ...v, province: e.target.value, district: "" })}
+                    >
+                      <option value="">Select province</option>
+                      {Object.keys(NEPAL_PROVINCES).map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label={getAdminDivisions("Nepal").secondary} htmlFor="district">
+                    <Select
+                      id="district"
+                      value={String(v.district ?? "")}
+                      onChange={(e) => setV({ ...v, district: e.target.value })}
+                    >
+                      <option value="">Select district</option>
+                      {(v.province && NEPAL_PROVINCES[String(v.province)]
+                        ? NEPAL_PROVINCES[String(v.province)]
+                        : Object.values(NEPAL_PROVINCES).flat().sort()
+                      ).map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                </>
+              ) : (
+                <>
+                  {t("province", getAdminDivisions(String(v.country ?? "")).primary)}
+                  {t("district", getAdminDivisions(String(v.country ?? "")).secondary)}
+                </>
+              )}
+              <Field label="City" htmlFor="city" required><Input id="city" value={String(v.city ?? "")} onChange={(e) => setV({ ...v, city: e.target.value })} /></Field>
               {t("github_url", "GitHub URL", { type: "url", placeholder: "https://github.com/…" })}{t("linkedin_url", "LinkedIn URL", { type: "url" })}
               {t("portfolio_url", "Portfolio URL", { type: "url" })}
               {t("work_authorization_countries", "Work authorization (countries)", { placeholder: "Nepal, India" })}
@@ -175,6 +229,7 @@ const certFields: FieldDef[] = [
 function Certifications() {
   const qc = useQueryClient();
   return <CrudSection title="Certifications" listUrl="/certifications" itemUrl={(id) => `/certifications/${id}`} queryKey={["certifications"]} fields={certFields} emptyText="No certifications added yet"
+    fileUpload={{ url: (id) => `/certifications/${id}/file`, accept: ".pdf,.jpg,.jpeg,.png", label: "Certificate file (PDF, JPG or PNG)" }}
     render={(i) => (<><p className="font-medium">{String(i.name)}</p><p className="text-sm text-slate-500">{[i.issuer, label(String(i.kind)), i.issue_date ? fmtDate(String(i.issue_date)) : null].filter(Boolean).join(" · ")}</p>
       <div className="mt-1 flex flex-wrap gap-1">{skillNames(i).map((s) => <Badge key={s} tone="brand">{s}</Badge>)}</div>
       {i.file_id ? <a className="text-xs text-brand-700 hover:underline" href={fileUrl(String(i.file_id))} target="_blank" rel="noreferrer">View file</a> : null}</>)}

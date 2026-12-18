@@ -2,19 +2,21 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, ApiError, errorMessage as errorText } from "@/lib/api";
 import type { Me } from "@/lib/auth";
 import { applyServerErrors } from "@/lib/forms";
 import { ORG_TYPES } from "@/lib/types";
 import { label } from "@/lib/utils";
 import { optionalUrl, passwordField } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, PasswordInput, Select, Textarea } from "@/components/ui/form";
 import { Alert } from "@/components/ui/misc";
+import { CountrySelect, PhoneInput } from "@/components/ui/country-phone";
+import { validatePhoneNumber } from "@/lib/countries";
 import { AuthCard } from "@/components/common/auth-card";
 
 const MAX_DOC = 10 * 1024 * 1024;
@@ -22,7 +24,10 @@ const MAX_IMG = 5 * 1024 * 1024;
 const schema = z.object({
   full_name: z.string().min(2, "Required"),
   email: z.string().email("Enter a valid email"),
-  phone: z.string().regex(/^[0-9+()\-\s]{5,40}$/, "Enter a valid phone number"),
+  phone: z.string().superRefine((val, ctx) => {
+    const err = validatePhoneNumber(val, true);
+    if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+  }),
   job_title: z.string().max(120).optional(),
   password: passwordField,
   confirm_password: z.string(),
@@ -35,7 +40,10 @@ const schema = z.object({
   industry: z.string().max(120).optional(),
   description: z.string().min(20, "Describe the organization in at least 20 characters"),
   official_email: z.string().email("Enter a valid email").or(z.literal("")).optional(),
-  official_phone: z.string().max(40).optional(),
+  official_phone: z.string().superRefine((val, ctx) => {
+    const err = validatePhoneNumber(val, false);
+    if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+  }).optional(),
   address: z.string().min(2, "Required"),
   city: z.string().min(2, "Required"),
   province: z.string().optional(),
@@ -62,9 +70,26 @@ export default function RegisterProvider() {
   const [logo, setLogo] = React.useState<File>();
   const [docs, setDocs] = React.useState<File[]>([]);
   const [fileErr, setFileErr] = React.useState<Record<string, string | null>>({});
-  const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<F>({
+  const [pending, setPending] = React.useState<F | null>(null);
+  const [otp, setOtp] = React.useState("");
+  const [otpError, setOtpError] = React.useState<string | null>(null);
+  const [otpInfo, setOtpInfo] = React.useState<string | null>(null);
+  const [otpBusy, setOtpBusy] = React.useState(false);
+  const [wait, setWait] = React.useState(0);
+  const { register, control, watch, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<F>({
     resolver: zodResolver(schema), defaultValues: { organization_type: "company", country: "Nepal", accept_terms: false },
   });
+  React.useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const sendCode = async (email: string) => {
+    const r = await api.post<{ message: string }>("/auth/register/provider/send-otp", { email });
+    setOtpInfo(r.message);
+    setWait(60);
+  };
 
   const onSubmit = async (v: F) => {
     setError(null);
@@ -75,7 +100,30 @@ export default function RegisterProvider() {
     };
     setFileErr(fe);
     if (fe.cert || fe.logo || fe.docs) return;
-    const clean = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== "" && x !== undefined));
+    try {
+      await sendCode(v.email);
+      setPending(v);
+      setOtp("");
+      setOtpError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "otp_cooldown") {
+        setPending(v);
+        setOtpInfo(e.message);
+        setWait(Number((e.details as { retry_after?: number } | undefined)?.retry_after) || 60);
+        return;
+      }
+      setError(applyServerErrors(e, setFieldError, KEYS));
+    }
+  };
+
+  const verify = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (!pending) return;
+    if (!/^\d{6}$/.test(otp.trim())) { setOtpError("Enter the 6-digit code from the email"); return; }
+    setOtpBusy(true);
+    setOtpError(null);
+    const clean = Object.fromEntries(Object.entries(pending).filter(([, x]) => x !== "" && x !== undefined));
+    clean.otp = otp.trim();
     const fd = new FormData();
     fd.append("data", JSON.stringify(clean));
     fd.append("registration_certificate", cert!);
@@ -86,8 +134,16 @@ export default function RegisterProvider() {
       qc.setQueryData(["me"], me);
       router.push("/provider/verification?welcome=1");
     } catch (e) {
-      setError(applyServerErrors(e, setFieldError, KEYS));
+      setOtpError(errorText(e));
+    } finally {
+      setOtpBusy(false);
     }
+  };
+
+  const resend = async () => {
+    if (!pending) return;
+    setOtpError(null);
+    try { await sendCode(pending.email); } catch (e) { setOtpError(errorText(e)); }
   };
 
   const f = (name: keyof F, labelText: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, required = false) => (
@@ -95,6 +151,35 @@ export default function RegisterProvider() {
       <Input id={name} {...register(name)} aria-invalid={!!errors[name]} {...props} />
     </Field>
   );
+  const fp = (name: keyof F, labelText: string, autoComplete: string, required = false) => (
+    <Field label={labelText} htmlFor={name} error={errors[name]?.message as string | undefined} required={required}>
+      <PasswordInput id={name} autoComplete={autoComplete} {...register(name)} aria-invalid={!!errors[name]} />
+    </Field>
+  );
+
+  if (pending) {
+    return (
+      <AuthCard title="Verify your work email" subtitle={`Enter the 6-digit code sent to ${pending.email}.`}>
+        <form onSubmit={verify} className="space-y-4" noValidate>
+          {otpInfo && <Alert tone="blue">{otpInfo}</Alert>}
+          {otpError && <Alert tone="red">{otpError}</Alert>}
+          <Field label="Verification code" htmlFor="otp" error={otpError ?? undefined} required>
+            <Input id="otp" name="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus
+              value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              aria-invalid={!!otpError} className="text-center text-xl tracking-[0.5em]" />
+          </Field>
+          <Button type="submit" className="w-full" loading={otpBusy}>Verify and create organization account</Button>
+          <div className="flex items-center justify-between text-sm">
+            <Button type="button" variant="link" onClick={() => setPending(null)}>Change details</Button>
+            <Button type="button" variant="link" disabled={wait > 0} onClick={resend}>
+              {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
+            </Button>
+          </div>
+          <p className="text-xs text-slate-500">Check your spam folder if the email does not arrive within a minute.</p>
+        </form>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard wide title="Register your organization" subtitle="After you verify your email, an administrator reviews your documents before you can publish opportunities.">
@@ -106,9 +191,24 @@ export default function RegisterProvider() {
             {f("full_name", "Full name", { autoComplete: "name" }, true)}
             {f("job_title", "Job title")}
             {f("email", "Work email", { type: "email", autoComplete: "email" }, true)}
-            {f("phone", "Phone", { type: "tel" }, true)}
-            {f("password", "Password", { type: "password", autoComplete: "new-password" }, true)}
-            {f("confirm_password", "Confirm password", { type: "password", autoComplete: "new-password" }, true)}
+            <Field label="Phone" htmlFor="phone" error={errors.phone?.message} required>
+              <Controller
+                name="phone"
+                control={control}
+                render={({ field }) => (
+                  <PhoneInput
+                    id="phone"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    defaultCountryName={watch("country")}
+                    aria-invalid={!!errors.phone}
+                  />
+                )}
+              />
+            </Field>
+            {fp("password", "Password", "new-password", true)}
+            {fp("confirm_password", "Confirm password", "new-password", true)}
           </div>
         </section>
         <section className="space-y-4">
@@ -124,7 +224,22 @@ export default function RegisterProvider() {
             {f("established_date", "Established date", { type: "date" })}
             {f("industry", "Industry")}
             {f("official_email", "Official email", { type: "email" })}
-            {f("official_phone", "Official phone", { type: "tel" })}
+            <Field label="Official phone" htmlFor="official_phone" error={errors.official_phone?.message}>
+              <Controller
+                name="official_phone"
+                control={control}
+                render={({ field }) => (
+                  <PhoneInput
+                    id="official_phone"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    defaultCountryName={watch("country")}
+                    aria-invalid={!!errors.official_phone}
+                  />
+                )}
+              />
+            </Field>
           </div>
           <Field label="Description" htmlFor="description" required error={errors.description?.message}>
             <Textarea id="description" {...register("description")} aria-invalid={!!errors.description} />
@@ -133,7 +248,9 @@ export default function RegisterProvider() {
             {f("address", "Address", {}, true)}
             {f("city", "City", {}, true)}
             {f("province", "Province / state")}
-            {f("country", "Country", {}, true)}
+            <Field label="Country" htmlFor="country" error={errors.country?.message} required>
+              <CountrySelect id="country" {...register("country")} aria-invalid={!!errors.country} />
+            </Field>
             {f("postal_code", "Postal code")}
           </div>
         </section>
@@ -154,6 +271,7 @@ export default function RegisterProvider() {
           <Checkbox {...register("accept_terms")} label={<>I accept the <Link href="/terms" target="_blank" className="text-brand-700 underline">terms of use</Link> and <Link href="/privacy" target="_blank" className="text-brand-700 underline">privacy policy</Link>, and confirm I am authorised to register this organization.</>} />
         </Field>
         <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Register organization</Button>
+        <p className="text-center text-sm text-slate-500">Already registered? <Link href="/login?as=provider" className="text-brand-700 hover:underline">Log in</Link></p>
       </form>
     </AuthCard>
   );

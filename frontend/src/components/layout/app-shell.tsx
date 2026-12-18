@@ -45,10 +45,10 @@ export function AppShell({ role, nav, children, notificationsHref, headerSlot }:
   const isActive = (href: string) => path === href || (href !== `/${role}` && path.startsWith(href + "/")) || (href !== `/${role}` && path === href);
 
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className={cn("fixed inset-y-0 left-0 z-30 w-64 transform border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
+    <div className="h-screen overflow-hidden lg:flex">
+      <aside className={cn("fixed inset-y-0 left-0 z-30 w-64 shrink-0 transform border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
         <div className="flex h-14 items-center justify-between border-b border-slate-100 px-4">
-          <Logo />
+          <Logo href={`/${role}`} />
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X /></Button>
         </div>
         <nav className="space-y-0.5 overflow-y-auto p-3" style={{ maxHeight: "calc(100vh - 3.5rem)" }} aria-label="Main">
@@ -61,7 +61,7 @@ export function AppShell({ role, nav, children, notificationsHref, headerSlot }:
         </nav>
       </aside>
       {open && <div className="fixed inset-0 z-20 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-screen min-w-0 flex-1 flex-col overflow-y-auto">
         <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></Button>
           <div className="flex-1">{headerSlot}</div>
