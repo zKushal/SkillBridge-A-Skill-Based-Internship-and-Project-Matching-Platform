@@ -249,7 +249,9 @@ export default function RegisterProvider() {
             {f("city", "City", {}, true)}
             {f("province", "Province / state")}
             <Field label="Country" htmlFor="country" error={errors.country?.message} required>
-              <CountrySelect id="country" {...register("country")} aria-invalid={!!errors.country} />
+              <Controller name="country" control={control} render={({ field }) => (
+                <CountrySelect id="country" name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} aria-invalid={!!errors.country} />
+              )} />
             </Field>
             {f("postal_code", "Postal code")}
           </div>

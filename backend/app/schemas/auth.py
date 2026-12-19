@@ -8,6 +8,7 @@ from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator, model
 from app.models.enums import OrgType
 from app.schemas.common import ORM
 from app.security.password_policy import validate_password_strength
+from app.utils.countries import CountryName, OptionalPhoneNumber, PhoneNumber
 
 
 class _PasswordPair(BaseModel):
@@ -29,8 +30,8 @@ class _PasswordPair(BaseModel):
 class StudentRegister(_PasswordPair):
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
-    phone: str = Field(min_length=5, max_length=40, pattern=r"^[0-9+()\-\s]+$")
-    country: str = Field(min_length=2, max_length=100)
+    phone: PhoneNumber = Field(max_length=40)
+    country: CountryName = Field(max_length=100)
     location: str = Field(min_length=2, max_length=200)
     otp: str = Field(pattern=r"^\s*\d{6}\s*$", description="6-digit code emailed by /auth/register/student/send-otp")
     accept_terms: bool
@@ -47,7 +48,7 @@ class ProviderRegister(_PasswordPair):
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
     otp: str = Field(pattern=r"^\s*\d{6}\s*$", description="6-digit code emailed by /auth/register/provider/send-otp")
-    phone: str = Field(min_length=5, max_length=40, pattern=r"^[0-9+()\-\s]+$")
+    phone: PhoneNumber = Field(max_length=40)
     job_title: str | None = Field(default=None, max_length=120)
     organization_name: str = Field(min_length=2, max_length=200)
     organization_type: OrgType
@@ -57,12 +58,12 @@ class ProviderRegister(_PasswordPair):
     established_date: date | None = None
     description: str = Field(min_length=20, max_length=5000)
     address: str = Field(min_length=2, max_length=300)
-    country: str = Field(min_length=2, max_length=100)
+    country: CountryName = Field(max_length=100)
     province: str | None = Field(default=None, max_length=100)
     city: str = Field(min_length=2, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
     official_email: EmailStr | None = None
-    official_phone: str | None = Field(default=None, max_length=40)
+    official_phone: OptionalPhoneNumber = Field(default=None, max_length=40)
     industry: str | None = Field(default=None, max_length=120)
     accept_terms: bool
 

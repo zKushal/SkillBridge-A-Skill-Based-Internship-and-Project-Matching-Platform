@@ -73,16 +73,22 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
     setSkills([...skills, ...names.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ name, kind, importance: kind === "required" ? 4 : 2, min_proficiency: "", is_mandatory: false, source: "ai_confirmed" }))]);
   };
   const t = (k: string, l: string, p: React.InputHTMLAttributes<HTMLInputElement> = {}, req = false) => <Field label={l} htmlFor={k} required={req}><Input id={k} value={String(v[k] ?? "")} onChange={(e) => set(k, e.target.value)} {...p} /></Field>;
-  const sel = (k: string, l: string, opts: string[], blank = false) => <Field label={l} htmlFor={k}><Select id={k} value={String(v[k] ?? "")} onChange={(e) => set(k, e.target.value)}>{blank && <option value="">—</option>}{opts.map((o) => <option key={o} value={o}>{label(o)}</option>)}</Select></Field>;
+  const needsLocation = v.work_arrangement !== "remote";
+  const paid = v.compensation !== "unpaid" && (v.compensation_min !== "" || v.compensation_max !== "");
+  const sel = (k: string, l: string, opts: string[], blank = false, req = false) => <Field label={l} htmlFor={k} required={req}><Select id={k} value={String(v[k] ?? "")} onChange={(e) => set(k, e.target.value)}>{blank && <option value="">—</option>}{opts.map((o) => <option key={o} value={o}>{label(o)}</option>)}</Select></Field>;
 
   return (
-    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); setErr(null); save.mutate(); }}>
+    <form className="space-y-6" onSubmit={(e) => {
+      e.preventDefault(); setErr(null);
+      if (needsLocation && !v.country) { setErr("Select a country for on-site and hybrid opportunities"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      save.mutate();
+    }}>
       {err && <Alert tone="red" title="Could not save">{err}</Alert>}
       <Card><CardHeader title="Basics" action={<Button type="button" size="sm" variant="outline" loading={assist.isPending} onClick={() => assist.mutate()}><Wand2 /> Review my listing</Button>} /><CardBody className="space-y-4">
         {tips && (tips.length ? <Alert tone="amber" title="Suggestions (nothing changes until you edit)"><ul className="list-disc pl-5">{tips.map((x, i) => <li key={i}><b>{label(x.field)}:</b> {x.issue}. {x.suggestion}</li>)}</ul></Alert> : <Alert tone="green">No issues found.</Alert>)}
         <div className="grid gap-4 sm:grid-cols-2">
           {t("title", "Title", { required: true, minLength: 3 }, true)}
-          {sel("opportunity_type", "Type", OPPORTUNITY_TYPES)}
+          {sel("opportunity_type", "Type", OPPORTUNITY_TYPES, false, true)}
           <Field label="Category" htmlFor="category_id"><Select id="category_id" value={String(v.category_id)} onChange={(e) => set("category_id", e.target.value)}><option value="">—</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
           {t("vacancies", "Vacancies", { type: "number", min: 1, step: 1 })}
         </div>
@@ -125,18 +131,20 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
         {sel("preferred_education", "Preferred education", EDUCATION_LEVELS, true)}
         {t("required_degree_field", "Required field of study")}
         {t("mandatory_certifications", "Mandatory certifications", { placeholder: "Comma separated" })}
-        {t("work_authorization_country", "Work authorization required for")}
+        <Field label="Work authorization required for" htmlFor="work_authorization_country">
+          <CountrySelect id="work_authorization_country" includeEmpty emptyLabel="Any country" value={String(v.work_authorization_country ?? "")} onChange={(e) => set("work_authorization_country", e.target.value)} />
+        </Field>
         <Checkbox checked={!!v.education_mandatory} onChange={(e) => set("education_mandatory", e.target.checked)} label="Education requirement is mandatory" />
         <Checkbox checked={!!v.onsite_availability_required} onChange={(e) => set("onsite_availability_required", e.target.checked)} label="Candidates must be available on site" />
       </CardBody></Card>
 
       <Card><CardHeader title="Compensation, location and schedule" /><CardBody className="grid gap-4 sm:grid-cols-3">
         {sel("compensation", "Compensation", COMPENSATIONS)}
-        {v.compensation !== "unpaid" && <>{t("compensation_min", "Minimum", { type: "number", min: 0, step: "any" })}{t("compensation_max", "Maximum", { type: "number", min: 0, step: "any" })}{t("currency", "Currency", { maxLength: 3 })}{sel("pay_frequency", "Pay frequency", PAY_FREQUENCIES, true)}</>}
+        {v.compensation !== "unpaid" && <>{t("compensation_min", "Minimum", { type: "number", min: 0, step: "any" })}{t("compensation_max", "Maximum", { type: "number", min: 0, step: "any" })}{t("currency", "Currency", { maxLength: 3 }, paid)}{sel("pay_frequency", "Pay frequency", PAY_FREQUENCIES, true)}</>}
         {sel("work_arrangement", "Work arrangement", WORK_ARRANGEMENTS)}
         {t("location", "Location label")}{t("city", "City")}
-        <Field label="Country" htmlFor="country">
-          <CountrySelect id="country" includeEmpty value={String(v.country ?? "")} onChange={(e) => set("country", e.target.value)} />
+        <Field label="Country" htmlFor="country" required={needsLocation}>
+          <CountrySelect id="country" includeEmpty={!needsLocation} value={String(v.country ?? "")} onChange={(e) => set("country", e.target.value)} />
         </Field>
         {t("duration", "Duration", { placeholder: "6 months" })}{t("duration_months", "Duration (months)", { type: "number", min: 0, step: 1 })}{t("working_hours", "Working hours")}
         {t("start_date", "Start date", { type: "date" })}{t("application_deadline", "Application deadline", { type: "datetime-local" })}

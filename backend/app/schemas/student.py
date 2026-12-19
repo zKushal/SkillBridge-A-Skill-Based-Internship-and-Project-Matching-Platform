@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
 from app.models.enums import EducationLevel, OpportunityType, Proficiency, Visibility, WorkArrangement
 from app.schemas.common import ORM
+from app.utils.countries import CountryName, OptionalCountryName
 
 
 def _url(v):
@@ -17,7 +18,7 @@ class ProfileIn(BaseModel):
     headline: str | None = Field(default=None, max_length=200)
     about: str | None = Field(default=None, max_length=5000)
     date_of_birth: date | None = None
-    country: str | None = Field(default=None, max_length=100)
+    country: OptionalCountryName = Field(default=None, max_length=100)
     province: str | None = Field(default=None, max_length=100)
     district: str | None = Field(default=None, max_length=100)
     city: str | None = Field(default=None, max_length=100)
@@ -27,7 +28,7 @@ class ProfileIn(BaseModel):
     contact_email_visible: bool | None = None
     contact_phone_visible: bool | None = None
     highest_education: EducationLevel | None = None
-    work_authorization_countries: list[str] | None = Field(default=None, max_length=10)
+    work_authorization_countries: list[CountryName] | None = Field(default=None, max_length=10)
     onboarding_step: int | None = Field(default=None, ge=0, le=20)
     onboarding_completed: bool | None = None
 

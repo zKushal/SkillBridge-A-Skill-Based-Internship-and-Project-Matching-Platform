@@ -86,7 +86,7 @@ def test_registration_validation_errors(api):
 def test_duplicate_email_rejected(api, outbox):
     register_student(api, outbox, email="dup@example.com")
     r = api.post("/auth/register/student", json={
-        "full_name": "Another", "email": "DUP@example.com", "phone": "+977 98", "password": PASSWORD,
+        "full_name": "Another", "email": "DUP@example.com", "phone": "+977 9812345678", "password": PASSWORD,
         "confirm_password": PASSWORD, "country": "Nepal", "location": "KTM", "accept_terms": True, "otp": "123456"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "email_taken"
 

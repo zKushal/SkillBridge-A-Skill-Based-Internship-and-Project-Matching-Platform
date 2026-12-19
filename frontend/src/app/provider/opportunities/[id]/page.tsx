@@ -142,8 +142,8 @@ function Media({ base, o, onChange }: { base: string; o: OpportunityFull; onChan
       <Card><CardHeader title="Attachments" description="Public once the opportunity is published (PDF, DOCX)." /><CardBody className="space-y-3">
         {o.attachments?.length ? <ul className="space-y-1 text-sm">{o.attachments.map((a) => <li key={a.id} className="flex items-center gap-3"><a className="text-brand-700 hover:underline" href={a.url} target="_blank" rel="noreferrer">{a.title}</a><span className="text-xs text-slate-400">{a.file_name}</span><Button size="sm" variant="ghost" onClick={() => rmAtt.mutate(a.id)}>Remove</Button></li>)}</ul> : <p className="text-sm text-slate-500">No attachments.</p>}
         <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); if (file && title) att.mutate(); }}>
-          <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-          <Field label="File"><Input type="file" accept=".pdf,.docx" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
+          <Field label="Title" required><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+          <Field label="File" required><Input type="file" accept=".pdf,.docx" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
           <Button type="submit" disabled={!file || !title} loading={att.isPending}>Add</Button>
         </form>
       </CardBody></Card>

@@ -19,7 +19,7 @@ export default function ForgotPassword() {
         catch (err) { setMsg({ ok: false, text: errorMessage(err) }); } finally { setBusy(false); }
       }}>
         {msg && <Alert tone={msg.ok ? "green" : "red"}>{msg.text}</Alert>}
-        <Field label="Email" htmlFor="email"><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Email" required htmlFor="email"><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Button className="w-full" type="submit" loading={busy}>Send reset link</Button>
         <p className="text-center text-sm"><Link href="/login" className="text-brand-700 hover:underline">Back to log in</Link></p>
       </form>
