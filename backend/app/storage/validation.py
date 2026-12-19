@@ -9,12 +9,15 @@ from app.core.errors import BadRequest
 
 DOC_TYPES = {"pdf", "jpg", "jpeg", "png", "docx"}
 IMAGE_TYPES = {"jpg", "jpeg", "png", "webp"}
+# Certificates: a photo/scan of the certificate or the PDF the issuer sent.
+CERTIFICATE_TYPES = {"pdf", "jpg", "jpeg", "png", "webp"}
 
 CONTENT_TYPES = {
     "pdf": "application/pdf",
     "jpg": "image/jpeg",
     "jpeg": "image/jpeg",
     "png": "image/png",
+    "webp": "image/webp",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
 
@@ -26,6 +29,8 @@ def sniff(data: bytes) -> str | None:
         return "png"
     if data[:3] == b"\xff\xd8\xff":
         return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
     if data.startswith(b"PK\x03\x04"):
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
