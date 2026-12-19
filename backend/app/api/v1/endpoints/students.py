@@ -35,12 +35,15 @@ from app.schemas.student import (
     ProfileOut,
     ProjectIn,
     ProjectOut,
+    SkillRef,
     UserSkillIn,
     UserSkillOut,
     UserSkillUpdate,
     VisibilityIn,
     VisibilityOut,
 )
+from app.services.experience_skills import SOURCE as EXPERIENCE_SOURCE
+from app.services.experience_skills import prune_orphans, sync_experience
 from app.services.files import read_upload, soft_delete_file, store_bytes
 from app.services.skills import names_for, resolve_many, resolve_or_create
 from app.services.students import profile_completion, student_changed
@@ -199,9 +202,10 @@ def delete_education(item_id: uuid.UUID, user: StudentUser, db: DB):
 
 
 # ---------------------------------------------------------------- experience
-def _exp_out(db, e: StudentExperience) -> ExperienceOut:
+def _exp_out(db, e: StudentExperience, added=None) -> ExperienceOut:
     out = ExperienceOut.model_validate(e)
     out.skills = names_for(db, e.skill_ids or [])
+    out.added_skills = [SkillRef(id=s.id, name=s.name) for s in added or []]
     return out
 
 
@@ -217,25 +221,31 @@ def add_experience(data: ExperienceIn, user: StudentUser, db: DB):
     d = data.model_dump(exclude={"skills"})
     e = StudentExperience(user_id=user.id, **d, skill_ids=[s.id for s in resolve_many(db, data.skills)])
     db.add(e)
+    added = sync_experience(db, e, previous_ids=set())
     student_changed(db, user.id, reason="experience")
     db.commit()
-    return _exp_out(db, e)
+    return _exp_out(db, e, added)
 
 
 @router.put("/experience/{item_id}", response_model=ExperienceOut)
 def update_experience(item_id: uuid.UUID, data: ExperienceIn, user: StudentUser, db: DB):
     e = _own(db, StudentExperience, item_id, user)
+    previous = set(e.skill_ids or [])
     for k, v in data.model_dump(exclude={"skills"}).items():
         setattr(e, k, v)
     e.skill_ids = [s.id for s in resolve_many(db, data.skills)]
+    added = sync_experience(db, e, previous_ids=previous)
+    prune_orphans(db, user.id)
     student_changed(db, user.id, reason="experience")
     db.commit()
-    return _exp_out(db, e)
+    return _exp_out(db, e, added)
 
 
 @router.delete("/experience/{item_id}", response_model=Message)
 def delete_experience(item_id: uuid.UUID, user: StudentUser, db: DB):
     db.delete(_own(db, StudentExperience, item_id, user))
+    db.flush()
+    prune_orphans(db, user.id)
     student_changed(db, user.id, reason="experience")
     db.commit()
     return {"message": "Deleted"}
@@ -294,6 +304,8 @@ def update_skill(item_id: uuid.UUID, data: UserSkillUpdate, user: StudentUser, d
     for k, v in data.model_dump(exclude_unset=True).items():
         if v is not None or k != "proficiency":
             setattr(us, k, v)
+    if us.source == EXPERIENCE_SOURCE:
+        us.source = "manual"  # the student has taken ownership; keep it even if the experience goes away
     student_changed(db, user.id, reason="skills")
     db.commit()
     return _skill_out(us, _evidence_map(db, user.id))

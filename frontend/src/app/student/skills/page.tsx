@@ -62,7 +62,7 @@ export default function SkillsPage() {
                   <Td><Input className="h-8 w-20" type="number" min={0} max={50} step={0.5} defaultValue={s.years_experience ?? ""} aria-label={`Years for ${s.name}`}
                     onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== s.years_experience) upd.mutate({ id: s.id, years_experience: v }); }} /></Td>
                   <Td>{s.evidence.length ? <ul className="text-xs text-slate-600">{s.evidence.map((x) => <li key={x}>{x}</li>)}</ul> : <Badge tone="amber">self-reported</Badge>}</Td>
-                  <Td><Badge>{label(s.source)}</Badge></Td>
+                  <Td>{s.source === "experience" ? <Badge tone="brand">From experience</Badge> : <Badge>{label(s.source)}</Badge>}</Td>
                   <Td><Button size="icon" variant="ghost" aria-label={`Remove ${s.name}`} onClick={() => del.mutate(s.id)}><Trash2 /></Button></Td>
                 </tr>))}</tbody>
             </Table>
