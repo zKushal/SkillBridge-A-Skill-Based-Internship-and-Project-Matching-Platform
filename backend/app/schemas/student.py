@@ -245,6 +245,11 @@ class CertificationOut(ORM):
     kind: str
     skills: list[SkillRef] = []
     file_id: uuid.UUID | None
+    # Details of the uploaded certificate file (image or PDF), filled in by the endpoint.
+    file_name: str | None = None
+    file_content_type: str | None = None
+    file_size_bytes: int | None = None
+    file_has_preview: bool = False
 
 
 class ResumeOut(ORM):

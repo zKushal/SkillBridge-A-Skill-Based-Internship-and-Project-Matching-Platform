@@ -44,7 +44,7 @@ from app.schemas.student import (
 from app.services.files import read_upload, soft_delete_file, store_bytes
 from app.services.skills import names_for, resolve_many, resolve_or_create
 from app.services.students import profile_completion, student_changed
-from app.storage.validation import DOC_TYPES, IMAGE_TYPES
+from app.storage.validation import CERTIFICATE_TYPES, DOC_TYPES, IMAGE_TYPES
 
 router = APIRouter(tags=["student-profiles"])
 
@@ -397,7 +397,23 @@ def delete_project(item_id: uuid.UUID, user: StudentUser, db: DB):
 def _cert_out(db, c) -> CertificationOut:
     o = CertificationOut.model_validate(c)
     o.skills = names_for(db, c.skill_ids or [])
+    f = db.get(StoredFile, c.file_id) if c.file_id else None
+    if f and not f.deleted_at:
+        o.file_name = f.original_name
+        o.file_content_type = f.content_type
+        o.file_size_bytes = f.size_bytes
+        o.file_has_preview = bool(f.thumbnail_key)
+    else:
+        o.file_id = None
     return o
+
+
+def _remove_cert_file(db, c) -> None:
+    if c.file_id:
+        f = db.get(StoredFile, c.file_id)
+        if f and not f.deleted_at:
+            soft_delete_file(db, f)
+        c.file_id = None
 
 
 @router.get("/certifications", response_model=list[CertificationOut])
@@ -432,11 +448,21 @@ def update_cert(item_id: uuid.UUID, data: CertificationIn, user: StudentUser, db
 
 @router.post("/certifications/{item_id}/file", response_model=CertificationOut)
 async def upload_cert_file(item_id: uuid.UUID, user: StudentUser, db: DB, file: UploadFile = File(...)):
+    """Upload (or replace) the certificate image or PDF. The file is private to the student and admins."""
     c = _own(db, StudentCertification, item_id, user)
     data = await read_upload(file)
-    f = store_bytes(db, data=data, filename=file.filename or "certificate", kind=FileKind.CERTIFICATE, allowed=DOC_TYPES,
-                    owner_user_id=user.id)
+    f = store_bytes(db, data=data, filename=file.filename or "certificate", kind=FileKind.CERTIFICATE,
+                    allowed=CERTIFICATE_TYPES, owner_user_id=user.id)
+    _remove_cert_file(db, c)  # replacing: the old file is deleted from storage only after the new one is saved
     c.file_id = f.id
+    db.commit()
+    return _cert_out(db, c)
+
+
+@router.delete("/certifications/{item_id}/file", response_model=CertificationOut)
+def delete_cert_file(item_id: uuid.UUID, user: StudentUser, db: DB):
+    c = _own(db, StudentCertification, item_id, user)
+    _remove_cert_file(db, c)
     db.commit()
     return _cert_out(db, c)
 
@@ -444,10 +470,7 @@ async def upload_cert_file(item_id: uuid.UUID, user: StudentUser, db: DB, file: 
 @router.delete("/certifications/{item_id}", response_model=Message)
 def delete_cert(item_id: uuid.UUID, user: StudentUser, db: DB):
     c = _own(db, StudentCertification, item_id, user)
-    if c.file_id:
-        f = db.get(StoredFile, c.file_id)
-        if f:
-            soft_delete_file(db, f)
+    _remove_cert_file(db, c)
     db.delete(c)
     student_changed(db, user.id, reason="certifications")
     db.commit()

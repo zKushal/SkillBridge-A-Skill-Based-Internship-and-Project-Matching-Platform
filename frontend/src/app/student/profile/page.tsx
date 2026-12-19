@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, fileUrl } from "@/lib/api";
 
@@ -21,6 +21,8 @@ import { Badge, Card, CardBody, CardHeader, ErrorState, PageHeader, Spinner } fr
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { CrudSection, type FieldDef } from "@/components/common/crud-section";
+
+import { CertificateFile, CERTIFICATE_ACCEPT, type CertificateFileInfo } from "@/components/student/certificate-file";
 
 
 
@@ -298,15 +300,17 @@ const certFields: FieldDef[] = [
 
 function Certifications() {
 
+  const qc = useQueryClient();
+
   return <CrudSection title="Certifications" listUrl="/certifications" itemUrl={(id) => `/certifications/${id}`} queryKey={["certifications"]} fields={certFields} emptyText="No certifications added yet"
 
-    fileUpload={{ url: (id) => `/certifications/${id}/file`, accept: ".pdf,.jpg,.jpeg,.png,.webp", label: "Certificate file (PDF, JPG, PNG, or WEBP)" }}
+    fileUpload={{ url: (id) => `/certifications/${id}/file`, accept: CERTIFICATE_ACCEPT, label: "Certificate image or PDF (JPG, PNG, WEBP or PDF, up to 10 MB). Optional." }}
 
     render={(i) => (<><p className="font-medium">{String(i.name)}</p><p className="text-sm text-slate-500">{[i.issuer, label(String(i.kind)), i.issue_date ? fmtDate(String(i.issue_date)) : null].filter(Boolean).join(" · ")}</p>
 
       <div className="mt-1 flex flex-wrap gap-1">{skillNames(i).map((s) => <Badge key={s} tone="brand">{s}</Badge>)}</div>
 
-      {i.file_id ? <a className="text-xs text-brand-700 hover:underline" href={fileUrl(String(i.file_id))} target="_blank" rel="noreferrer">View file</a> : null}</>)} />;
+      <CertificateFile cert={i as unknown as CertificateFileInfo} onChanged={() => qc.invalidateQueries({ queryKey: ["certifications"] })} /></>)} />;
 
 }
 
