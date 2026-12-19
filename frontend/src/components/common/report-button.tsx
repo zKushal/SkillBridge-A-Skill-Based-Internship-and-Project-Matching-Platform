@@ -22,7 +22,7 @@ export function ReportButton({ targetType, targetId }: { targetType: "opportunit
       <Dialog open={open} onOpenChange={setOpen} title="Report content" description="An administrator will review your report."
         footer={<><Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button loading={m.isPending} onClick={() => m.mutate()}>Submit report</Button></>}>
         <div className="space-y-4">
-          <Field label="Reason">
+          <Field label="Reason" required>
             <Select value={reason} onChange={(e) => setReason(e.target.value)}>
               <option value="misleading">Misleading or fake</option><option value="scam">Possible scam or fee request</option>
               <option value="discriminatory">Discriminatory content</option><option value="inappropriate">Inappropriate content</option>

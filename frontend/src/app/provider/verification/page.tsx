@@ -73,9 +73,9 @@ function Inner({ orgId, canManage }: { orgId: string; canManage: boolean }) {
         ) : <EmptyState title="No documents uploaded" />}
         {canManage && d.status !== "under_review" && (
           <form className="grid items-end gap-3 border-t pt-4 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); if (file) upload.mutate(); }}>
-            <Field label="Type"><Select value={dtype} onChange={(e) => setDtype(e.target.value)}>{["registration_certificate", "pan_vat", "supporting", "other"].map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
+            <Field label="Type" required><Select value={dtype} onChange={(e) => setDtype(e.target.value)}>{["registration_certificate", "pan_vat", "supporting", "other"].map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
             <Field label="Description"><Input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={300} /></Field>
-            <Field label="File (PDF/JPG/PNG/WEBP/WEBP, max 10 MB)"><Input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
+            <Field label="File (PDF/JPG/PNG/WEBP, max 10 MB)" required><Input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
             <Button type="submit" disabled={!file} loading={upload.isPending}>Upload</Button>
           </form>
         )}

@@ -64,8 +64,8 @@ function EditInterview({ i, onClose, onSave, saving, error }: { i: InterviewView
     <Dialog open onOpenChange={(o) => !o && onClose()} title="Edit interview" wide footer={<Button loading={saving} onClick={save}>Save</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {error && <Alert tone="red" className="sm:col-span-2">{error}</Alert>}
-        <Field label="Title"><Input value={v.title} onChange={(e) => set("title", e.target.value)} /></Field>
-        <Field label="Date and time (your timezone)" hint="Changing it notifies the candidate."><Input type="datetime-local" value={v.when} onChange={(e) => set("when", e.target.value)} /></Field>
+        <Field label="Title" required><Input value={v.title} onChange={(e) => set("title", e.target.value)} /></Field>
+        <Field label="Date and time (your timezone)" required hint="Changing it notifies the candidate."><Input type="datetime-local" value={v.when} onChange={(e) => set("when", e.target.value)} /></Field>
         <Field label="Duration (minutes)"><Input type="number" min={10} max={480} value={v.duration} onChange={(e) => set("duration", e.target.value)} /></Field>
         <Field label="Meeting link"><Input type="url" value={v.link} onChange={(e) => set("link", e.target.value)} /></Field>
         <Field label="Location" className="sm:col-span-2"><Input value={v.location} onChange={(e) => set("location", e.target.value)} /></Field>

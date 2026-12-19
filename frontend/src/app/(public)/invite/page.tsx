@@ -50,9 +50,9 @@ function Invite() {
           try { await api.post("/organization-invites/register", { token, full_name: name, password: pw, confirm_password: pw2 }); await done(); }
           catch (x) { setErr(errorMessage(x)); } finally { setBusy(false); }
         }}>
-          <Field label="Full name" htmlFor="n"><Input id="n" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} /></Field>
-          <Field label="Password" htmlFor="p" hint="At least 10 characters with 3 of: lowercase, uppercase, digit, symbol"><PasswordInput id="p" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-          <Field label="Confirm password" htmlFor="p2"><PasswordInput id="p2" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <Field label="Full name" required htmlFor="n"><Input id="n" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} /></Field>
+          <Field label="Password" required htmlFor="p" hint="At least 10 characters with 3 of: lowercase, uppercase, digit, symbol"><PasswordInput id="p" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label="Confirm password" required htmlFor="p2"><PasswordInput id="p2" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           <Button className="w-full" type="submit" loading={busy}>Create account and join</Button>
         </form>
       )}

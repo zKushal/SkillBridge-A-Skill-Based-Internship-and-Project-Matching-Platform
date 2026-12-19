@@ -33,8 +33,8 @@ function Reset() {
         }}>
           {!token && <Alert tone="red">The reset link is incomplete. Request a new one.</Alert>}
           {msg && !msg.ok && <Alert tone="red">{msg.text}</Alert>}
-          <Field label="New password" htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="pw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-          <Field label="Confirm new password" htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <Field label="New password" required htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="pw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label="Confirm new password" required htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
           <Button className="w-full" type="submit" loading={busy} disabled={!token}>Reset password</Button>
         </form>
       )}

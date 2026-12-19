@@ -99,10 +99,10 @@ function Login() {
           </div>
         )}
         {error && <Alert tone="red">{error}</Alert>}
-        <Field label={isProvider ? "Work email" : "Email"} htmlFor="email" error={errors.email?.message}>
+        <Field label={isProvider ? "Work email" : "Email"} required htmlFor="email" error={errors.email?.message}>
           <Input id="email" type="email" autoComplete="email" {...register("email")} aria-invalid={!!errors.email} />
         </Field>
-        <Field label="Password" htmlFor="password" error={errors.password?.message}>
+        <Field label="Password" required htmlFor="password" error={errors.password?.message}>
           <PasswordInput id="password" autoComplete="current-password" {...register("password")} aria-invalid={!!errors.password} />
         </Field>
         <div className="flex justify-end text-sm"><Link href="/forgot-password" className="text-brand-700 hover:underline">Forgot password?</Link></div>

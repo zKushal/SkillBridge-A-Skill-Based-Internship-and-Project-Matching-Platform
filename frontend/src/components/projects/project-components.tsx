@@ -75,14 +75,14 @@ export function ProjectForm({ initial, organizationId, onSaved }: { initial?: Pr
       {err && <Alert tone="red">{err}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title" required><Input value={v.title} onChange={(e) => set("title", e.target.value)} required minLength={3} /></Field>
-        <Field label="Kind"><Select value={v.kind} onChange={(e) => set("kind", e.target.value)}>{PROJECT_KINDS.map((k) => <option key={k} value={k}>{label(k)}</option>)}</Select></Field>
+        <Field label="Kind" required><Select value={v.kind} onChange={(e) => set("kind", e.target.value)}>{PROJECT_KINDS.map((k) => <option key={k} value={k}>{label(k)}</option>)}</Select></Field>
       </div>
       <Field label="Description" required hint="At least 20 characters"><Textarea value={v.description} onChange={(e) => set("description", e.target.value)} required minLength={20} /></Field>
       <Field label="Problem statement"><Textarea rows={2} value={v.problem_statement} onChange={(e) => set("problem_statement", e.target.value)} /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Required skills" hint="Comma separated"><Input value={v.skills} onChange={(e) => set("skills", e.target.value)} placeholder="React, Python" /></Field>
         <Field label="Tech stack" hint="Comma separated"><Input value={v.tech_stack} onChange={(e) => set("tech_stack", e.target.value)} placeholder="Next.js, FastAPI" /></Field>
-        <Field label="Difficulty"><Select value={v.difficulty} onChange={(e) => set("difficulty", e.target.value)}>{DIFFICULTIES.map((k) => <option key={k} value={k}>{label(k)}</option>)}</Select></Field>
+        <Field label="Difficulty" required><Select value={v.difficulty} onChange={(e) => set("difficulty", e.target.value)}>{DIFFICULTIES.map((k) => <option key={k} value={k}>{label(k)}</option>)}</Select></Field>
         <Field label="Contributors needed"><Input type="number" min={1} max={100} value={v.max_contributors} onChange={(e) => set("max_contributors", e.target.value)} /></Field>
         <Field label="Duration"><Input value={v.duration} onChange={(e) => set("duration", e.target.value)} placeholder="3 months" /></Field>
         <Field label="Application deadline"><Input type="date" value={v.application_deadline} onChange={(e) => set("application_deadline", e.target.value)} /></Field>
@@ -184,7 +184,7 @@ export function ProjectDetail({ id }: { id: string }) {
         </Card>
       )}
       <Dialog open={joinOpen} onOpenChange={setJoinOpen} title="Request to join" footer={<Button loading={join.isPending} disabled={motivation.trim().length < 10} onClick={() => join.mutate()}>Send request</Button>}>
-        <Field label="Why do you want to join? What can you contribute?" hint="At least 10 characters"><Textarea value={motivation} onChange={(e) => setMotivation(e.target.value)} /></Field>
+        <Field label="Why do you want to join? What can you contribute?" required hint="At least 10 characters"><Textarea value={motivation} onChange={(e) => setMotivation(e.target.value)} /></Field>
       </Dialog>
       <Dialog open={editOpen} onOpenChange={setEditOpen} title="Edit project" wide>
         <ProjectForm initial={p} organizationId={p.organization?.id} onSaved={() => { setEditOpen(false); refresh(); }} />

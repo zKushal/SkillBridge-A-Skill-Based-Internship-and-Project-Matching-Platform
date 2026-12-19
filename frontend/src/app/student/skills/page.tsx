@@ -41,8 +41,8 @@ export default function SkillsPage() {
         <CardHeader title="Add a skill" description="Aliases and common spellings are recognised (e.g. JS → JavaScript, React.js → React)." />
         <CardBody>
           <form className="grid items-end gap-3 sm:grid-cols-[1fr_180px_120px_auto]" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { setMsg(null); add.mutate(); } }}>
-            <Field label="Skill" htmlFor="skill-name"><SkillAutocomplete id="skill-name" value={name} onChange={setName} /></Field>
-            <Field label="Proficiency" htmlFor="prof"><Select id="prof" value={prof} onChange={(e) => setProf(e.target.value)}>{PROFICIENCIES.map((p) => <option key={p} value={p}>{label(p)}</option>)}</Select></Field>
+            <Field label="Skill" required htmlFor="skill-name"><SkillAutocomplete id="skill-name" value={name} onChange={setName} /></Field>
+            <Field label="Proficiency" required htmlFor="prof"><Select id="prof" value={prof} onChange={(e) => setProf(e.target.value)}>{PROFICIENCIES.map((p) => <option key={p} value={p}>{label(p)}</option>)}</Select></Field>
             <Field label="Years" htmlFor="years"><Input id="years" type="number" min={0} max={50} step={0.5} value={years} onChange={(e) => setYears(e.target.value)} /></Field>
             <Button type="submit" loading={add.isPending}>Add skill</Button>
           </form>

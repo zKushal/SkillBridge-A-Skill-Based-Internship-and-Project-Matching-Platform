@@ -46,6 +46,7 @@ from app.services.auth import add_role, now
 from app.services.email import queue_email
 from app.services.files import read_upload, soft_delete_file, store_bytes
 from app.storage.validation import IMAGE_TYPES
+from app.utils.countries import OptionalPhoneNumber
 
 router = APIRouter(tags=["organizations"])
 S = OrgVerificationStatus
@@ -297,7 +298,7 @@ def accept_invite(data: AcceptInviteIn, user: CurrentUser, db: DB):
 class InviteRegisterIn(_PasswordPair):
     token: str = Field(min_length=10, max_length=200)
     full_name: str = Field(min_length=2, max_length=200)
-    phone: str | None = Field(default=None, max_length=40)
+    phone: OptionalPhoneNumber = Field(default=None, max_length=40)
 
 
 @router.get("/organization-invites/lookup", response_model=dict)

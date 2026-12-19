@@ -36,9 +36,9 @@ export default function ChangePassword() {
         } catch (x) { setErr(errorMessage(x)); } finally { setBusy(false); }
       }}>
         {err && <Alert tone="red">{err}</Alert>}
-        <Field label="Current password" htmlFor="cur"><PasswordInput id="cur" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
-        <Field label="New password" htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="pw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-        <Field label="Confirm new password" htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+        <Field label="Current password" required htmlFor="cur"><PasswordInput id="cur" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
+        <Field label="New password" required htmlFor="pw" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="pw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="Confirm new password" required htmlFor="pw2" error={pw2 && pw !== pw2 ? "Passwords do not match" : undefined}><PasswordInput id="pw2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
         <Button className="w-full" type="submit" loading={busy}>Update password</Button>
       </form>
     </AuthCard>

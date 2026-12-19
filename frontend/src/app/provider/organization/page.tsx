@@ -56,6 +56,8 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
           setErr(null);
           const phoneErr = validatePhoneNumber(v.contact_phone, false);
           if (phoneErr) { setErr(phoneErr); return; }
+          const missing = (["description", "address", "city", "country"] as const).filter((k) => !String(v[k] || "").trim());
+          if (missing.length) { setErr(`Fill in the required fields: ${missing.join(", ")}`); return; }
           save.mutate();
         }}>
           {err && <Alert tone="red">{err}</Alert>}

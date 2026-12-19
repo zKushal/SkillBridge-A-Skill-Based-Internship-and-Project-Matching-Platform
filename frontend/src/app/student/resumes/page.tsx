@@ -37,7 +37,7 @@ export default function ResumesPage() {
         <CardBody>
           <form className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => { e.preventDefault(); setErr(null); if (file) upload.mutate(); }}>
             <Field label="Title" htmlFor="rt"><Input id="rt" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
-            <Field label="File" htmlFor="rf"><Input id="rf" type="file" accept=".pdf,.docx" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
+            <Field label="File" required htmlFor="rf"><Input id="rf" type="file" accept=".pdf,.docx" onChange={(e) => setFile(e.target.files?.[0])} /></Field>
             <Button type="submit" disabled={!file} loading={upload.isPending}>Upload</Button>
           </form>
           {err && <Alert tone="red" className="mt-3">{err}</Alert>}

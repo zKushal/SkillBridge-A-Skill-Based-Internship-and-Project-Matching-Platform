@@ -5,6 +5,8 @@ from datetime import date, datetime, timezone
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
+from app.utils.countries import OptionalCountryName
+
 from app.models.enums import (
     Compensation,
     EducationLevel,
@@ -63,7 +65,7 @@ class OpportunityIn(BaseModel):
     required_degree_field: str | None = Field(default=None, max_length=150)
     experience_level: ExperienceLevel = ExperienceLevel.ENTRY
     mandatory_certifications: list[str] = Field(default_factory=list, max_length=10)
-    work_authorization_country: str | None = Field(default=None, max_length=100)
+    work_authorization_country: OptionalCountryName = Field(default=None, max_length=100)
     onsite_availability_required: bool = False
     vacancies: int = Field(default=1, ge=1, le=10000)
     compensation: Compensation = Compensation.PAID
@@ -75,7 +77,7 @@ class OpportunityIn(BaseModel):
     duration_months: int | None = Field(default=None, ge=0, le=120)
     work_arrangement: WorkArrangement = WorkArrangement.ONSITE
     location: str | None = Field(default=None, max_length=200)
-    country: str | None = Field(default=None, max_length=100)
+    country: OptionalCountryName = Field(default=None, max_length=100)
     city: str | None = Field(default=None, max_length=100)
     working_hours: str | None = Field(default=None, max_length=100)
     start_date: date | None = None
@@ -100,8 +102,8 @@ class OpportunityIn(BaseModel):
             self.currency = self.currency.upper()
         if self.application_deadline and self.application_deadline.tzinfo is None:
             self.application_deadline = self.application_deadline.replace(tzinfo=timezone.utc)
-        if self.work_arrangement != WorkArrangement.REMOTE and not (self.city or self.location or self.country):
-            raise ValueError("A location is required for on-site and hybrid opportunities")
+        if self.work_arrangement != WorkArrangement.REMOTE and not self.country:
+            raise ValueError("Select a country for on-site and hybrid opportunities")
         names = [(s.skill_id or (s.name or "").strip().lower()) for s in self.skills]
         if len(names) != len(set(names)):
             raise ValueError("Each skill can only be listed once")

@@ -22,9 +22,9 @@ export function ChangePasswordCard() {
   return (
     <Card><CardHeader title="Change password" /><CardBody>
       <form className="grid gap-4 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); setMsg(null); if (!problems.length && pw === pw2) m.mutate(); }}>
-        <Field label="Current password" htmlFor="cp"><PasswordInput id="cp" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
-        <Field label="New password" htmlFor="np" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="np" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-        <Field label="Confirm new password" htmlFor="np2" error={pw2 && pw2 !== pw ? "Passwords do not match" : undefined}><PasswordInput id="np2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+        <Field label="Current password" required htmlFor="cp"><PasswordInput id="cp" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
+        <Field label="New password" required htmlFor="np" error={problems.length ? `Needs ${problems.join(" and ")}` : undefined}><PasswordInput id="np" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="Confirm new password" required htmlFor="np2" error={pw2 && pw2 !== pw ? "Passwords do not match" : undefined}><PasswordInput id="np2" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
         <div className="sm:col-span-3 flex items-center justify-between gap-3">{msg ? <Alert tone={msg.ok ? "green" : "red"} className="flex-1">{msg.t}</Alert> : <span />}<Button type="submit" loading={m.isPending}>Update password</Button></div>
       </form>
     </CardBody></Card>
@@ -90,7 +90,7 @@ export function DeactivateCard() {
     <Card><CardHeader title="Deactivate account" description="Your profile is hidden and you are signed out everywhere. Contact support to reactivate or request deletion." /><CardBody>
       <Button variant="destructive" onClick={() => setOpen(true)}>Deactivate my account</Button>
       <ConfirmDialog open={open} onOpenChange={setOpen} title="Deactivate your account?" destructive confirmLabel="Deactivate" loading={m.isPending} onConfirm={() => m.mutate()}>
-        <Field label="Confirm with your password" htmlFor="dp"><PasswordInput id="dp" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label="Confirm with your password" required htmlFor="dp"><PasswordInput id="dp" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
       </ConfirmDialog>
     </CardBody></Card>
   );

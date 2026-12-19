@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, EmailStr, Field, HttpUrl, model_validator
 
 from app.models.enums import OrgMemberRole, OrgType
 from app.schemas.common import ORM
+from app.utils.countries import OptionalCountryName, OptionalPhoneNumber
 
 
 class OrgUpdate(BaseModel):
@@ -17,14 +18,22 @@ class OrgUpdate(BaseModel):
     pan_vat_number: str | None = Field(default=None, max_length=100)
     website: HttpUrl | None = None
     established_date: date | None = None
-    contact_phone: str | None = Field(default=None, max_length=40)
+    contact_phone: OptionalPhoneNumber = Field(default=None, max_length=40)
     address: str | None = Field(default=None, max_length=300)
-    country: str | None = Field(default=None, max_length=100)
+    country: OptionalCountryName = Field(default=None, max_length=100)
     province: str | None = Field(default=None, max_length=100)
     city: str | None = Field(default=None, max_length=100)
     postal_code: str | None = Field(default=None, max_length=20)
     company_size: str | None = Field(default=None, pattern="^(1-10|11-50|51-200|201-500|501-1000|1000\\+)$")
     social_links: dict[str, HttpUrl] | None = None
+
+    @model_validator(mode="after")
+    def _keep_required(self):
+        # Needed for verification: an update may change these but not clear them.
+        for f in ("description", "address", "city", "country"):
+            if f in self.model_fields_set and not (getattr(self, f) or "").strip():
+                raise ValueError(f"{f.capitalize()} is required")
+        return self
 
 
 class OrgPublic(ORM):

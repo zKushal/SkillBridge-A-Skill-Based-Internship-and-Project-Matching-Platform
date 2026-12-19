@@ -24,9 +24,9 @@ export function ScheduleInterview({ open, onOpenChange, orgId, applicationId, on
     <Dialog open={open} onOpenChange={onOpenChange} title="Schedule interview" wide footer={<Button loading={m.isPending} disabled={!v.scheduled_at} onClick={() => { setErr(null); m.mutate(); }}>Schedule</Button>}>
       <div className="grid gap-4 sm:grid-cols-2">
         {err && <Alert tone="red" className="sm:col-span-2">{err}</Alert>}
-        <Field label="Title"><Input value={v.title} onChange={(e) => set("title", e.target.value)} /></Field>
-        <Field label="Type"><Select value={v.interview_type} onChange={(e) => set("interview_type", e.target.value)}>{INTERVIEW_TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}</Select></Field>
-        <Field label={`Date and time (${tz})`}><Input type="datetime-local" value={v.scheduled_at} onChange={(e) => set("scheduled_at", e.target.value)} /></Field>
+        <Field label="Title" required><Input value={v.title} onChange={(e) => set("title", e.target.value)} /></Field>
+        <Field label="Type" required><Select value={v.interview_type} onChange={(e) => set("interview_type", e.target.value)}>{INTERVIEW_TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}</Select></Field>
+        <Field label={`Date and time (${tz})`} required><Input type="datetime-local" value={v.scheduled_at} onChange={(e) => set("scheduled_at", e.target.value)} /></Field>
         <Field label="Duration (minutes)"><Input type="number" min={10} max={480} value={v.duration_minutes} onChange={(e) => set("duration_minutes", e.target.value)} /></Field>
         {v.interview_type === "online" && <Field label="Meeting link" className="sm:col-span-2"><Input type="url" value={v.meeting_link} onChange={(e) => set("meeting_link", e.target.value)} placeholder="https://" /></Field>}
         {v.interview_type === "in_person" && <Field label="Location" className="sm:col-span-2"><Input value={v.location} onChange={(e) => set("location", e.target.value)} /></Field>}

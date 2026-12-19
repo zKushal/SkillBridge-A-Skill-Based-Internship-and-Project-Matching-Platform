@@ -47,8 +47,8 @@ function Inner({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {
       {isOwner ? (
         <Card><CardHeader title="Invite a member" description="They receive an email link valid for 7 days." /><CardBody className="space-y-4">
           <form className="grid items-end gap-3 sm:grid-cols-[1fr_200px_auto]" onSubmit={(e) => { e.preventDefault(); invite.mutate(); }}>
-            <Field label="Email" htmlFor="ie"><Input id="ie" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Field label="Role" htmlFor="ir"><Select id="ir" value={role} onChange={(e) => setRole(e.target.value)}>{ORG_ROLES.filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{label(r)}</option>)}</Select></Field>
+            <Field label="Email" required htmlFor="ie"><Input id="ie" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Role" required htmlFor="ir"><Select id="ir" value={role} onChange={(e) => setRole(e.target.value)}>{ORG_ROLES.filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{label(r)}</option>)}</Select></Field>
             <Button type="submit" loading={invite.isPending}>Send invitation</Button>
           </form>
           {invite.error && <Alert tone="red">{errorMessage(invite.error)}</Alert>}

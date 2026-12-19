@@ -94,7 +94,7 @@ function NewConversation({ open, onOpenChange, orgId, startWith, onCreated }: { 
     <Dialog open={open} onOpenChange={onOpenChange} title="New message" footer={<Button loading={m.isPending} disabled={!target || !body.trim()} onClick={() => { setErr(null); m.mutate(); }}>Send</Button>}>
       <div className="space-y-4">
         {err && <Alert tone="red">{err}</Alert>}
-        <Field label={orgId ? "Candidate" : "Organization"} hint={orgId ? "Applicants to your opportunities" : "Organizations you applied to"}>
+        <Field label={orgId ? "Candidate" : "Organization"} required hint={orgId ? "Applicants to your opportunities" : "Organizations you applied to"}>
           <Select value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">Choose…</option>
             {startWith?.studentId && orgId && !options.has(startWith.studentId) && <option value={startWith.studentId}>Selected candidate</option>}
@@ -102,7 +102,7 @@ function NewConversation({ open, onOpenChange, orgId, startWith, onCreated }: { 
           </Select>
         </Field>
         <Field label="Subject (optional)"><Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} /></Field>
-        <Field label="Message"><Textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} /></Field>
+        <Field label="Message" required><Textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} /></Field>
       </div>
     </Dialog>
   );

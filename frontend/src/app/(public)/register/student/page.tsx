@@ -163,7 +163,9 @@ export default function RegisterStudent() {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Country" htmlFor="country" error={errors.country?.message} required>
-            <CountrySelect id="country" {...register("country")} aria-invalid={!!errors.country} />
+            <Controller name="country" control={control} render={({ field }) => (
+              <CountrySelect id="country" name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} aria-invalid={!!errors.country} />
+            )} />
           </Field>
           {f("location", "City / location")}
         </div>
