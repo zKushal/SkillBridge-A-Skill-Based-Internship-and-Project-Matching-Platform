@@ -19,7 +19,7 @@ import { OpportunityForm } from "@/components/provider/opportunity-form";
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <WithOrg>{(orgId, role, verified) => <Detail orgId={orgId} id={id} canManage={role !== "read_only"} verified={verified} />}</WithOrg>;
+  return <WithOrg requireVerified>{(orgId, role, verified) => <Detail orgId={orgId} id={id} canManage={role !== "read_only"} verified={verified} />}</WithOrg>;
 }
 
 const ACTIONS: Record<string, { action: string; label: string; variant?: "outline" | "destructive" }[]> = {
@@ -131,13 +131,13 @@ function Media({ base, o, onChange }: { base: string; o: OpportunityFull; onChan
         {o.banner_url ? <div className="flex items-start gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={o.banner_url} alt="Banner" className="h-32 rounded-md object-cover" />{o.banner_file_id && <Button size="sm" variant="ghost" onClick={() => rm.mutate(o.banner_file_id!)}>Remove</Button>}</div> : <p className="text-sm text-slate-500">No banner.</p>}
-        <Input type="file" accept=".jpg,.jpeg,.png" onChange={pick("banner")} aria-label="Upload banner" className="max-w-sm" />
+        <Input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={pick("banner")} aria-label="Upload banner" className="max-w-sm" />
       </CardBody></Card>
       <Card><CardHeader title="Additional images (max 8)" /><CardBody className="space-y-3">
         <div className="flex flex-wrap gap-3">{o.image_file_ids.map((f) => <div key={f} className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={fileUrl(f, { thumb: true })} alt="" className="h-24 w-24 rounded-md object-cover" /><Button size="sm" variant="ghost" onClick={() => rm.mutate(f)}>Remove</Button></div>)}</div>
-        <Input type="file" accept=".jpg,.jpeg,.png" onChange={pick("image")} aria-label="Upload image" className="max-w-sm" />
+        <Input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={pick("image")} aria-label="Upload image" className="max-w-sm" />
       </CardBody></Card>
       <Card><CardHeader title="Attachments" description="Public once the opportunity is published (PDF, DOCX)." /><CardBody className="space-y-3">
         {o.attachments?.length ? <ul className="space-y-1 text-sm">{o.attachments.map((a) => <li key={a.id} className="flex items-center gap-3"><a className="text-brand-700 hover:underline" href={a.url} target="_blank" rel="noreferrer">{a.title}</a><span className="text-xs text-slate-400">{a.file_name}</span><Button size="sm" variant="ghost" onClick={() => rmAtt.mutate(a.id)}>Remove</Button></li>)}</ul> : <p className="text-sm text-slate-500">No attachments.</p>}

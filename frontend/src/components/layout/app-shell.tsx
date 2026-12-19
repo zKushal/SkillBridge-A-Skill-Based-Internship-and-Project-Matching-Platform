@@ -16,18 +16,18 @@ import { Logo } from "./site-header";
 export type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
 
 export function AppShell({ role, nav, children, notificationsHref, headerSlot }: { role: "student" | "provider" | "admin"; nav: NavItem[]; children: React.ReactNode; notificationsHref: string; headerSlot?: React.ReactNode }) {
-  const { data: me, isLoading } = useMe();
+  const { data: me, isLoading, isError, refetch } = useMe();
   const router = useRouter();
   const path = usePathname();
   const logout = useLogout();
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || isError) return;
     if (!me) { router.replace(`/login?next=${encodeURIComponent(path)}`); return; }
     if (me.must_change_password) { router.replace("/change-password"); return; }
     if (!me.roles.includes(role)) router.replace(homeFor(me));
-  }, [me, isLoading, role, router, path]);
+  }, [me, isLoading, isError, role, router, path]);
 
   const unread = useQuery({
     queryKey: ["notifications", "unread"],
@@ -40,7 +40,9 @@ export function AppShell({ role, nav, children, notificationsHref, headerSlot }:
     onSuccess: () => toast.success("Verification email sent. Check your inbox."),
   });
 
-  if (isLoading || !me || !me.roles.includes(role)) return <Spinner label="Loading your workspace…" className="min-h-screen" />;
+  if (isLoading) return <Spinner label="Loading your workspace…" className="min-h-screen" />;
+  if (isError) return <div className="flex min-h-screen items-center justify-center p-6"><div className="space-y-3 text-center"><p className="text-sm text-slate-600">Could not load your workspace.</p><Button onClick={() => refetch()}>Try again</Button></div></div>;
+  if (!me || !me.roles.includes(role)) return <Spinner label="Redirecting…" className="min-h-screen" />;
 
   const isActive = (href: string) => path === href || (href !== `/${role}` && path.startsWith(href + "/")) || (href !== `/${role}` && path === href);
 

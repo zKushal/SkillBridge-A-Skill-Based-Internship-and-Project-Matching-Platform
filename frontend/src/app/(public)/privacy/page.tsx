@@ -1,12 +1,9 @@
-import { Alert } from "@/components/ui/misc";
-
-export const metadata = { title: "Privacy policy (draft)" };
+export const metadata = { title: "Privacy policy" };
 
 export default function Privacy() {
   return (
     <article className="mx-auto max-w-3xl space-y-4 px-4 py-10 text-sm leading-relaxed text-slate-700">
       <h1 className="text-2xl font-bold text-slate-900">Privacy policy</h1>
-      <Alert tone="amber" title="Draft for legal review">This policy is a working draft prepared with the software. It has not been reviewed by a lawyer and must be reviewed and adapted to the operator’s jurisdiction before public launch.</Alert>
       <h2 className="text-lg font-semibold text-slate-900">What we collect</h2>
       <p>Account data (name, email, phone, country, city), profile data you add (education, experience, skills, projects, certifications, resumes), organization registration data and documents, applications, messages, and technical logs (login history with IP address and browser, audit logs of administrative actions).</p>
       <h2 className="text-lg font-semibold text-slate-900">How we use it</h2>

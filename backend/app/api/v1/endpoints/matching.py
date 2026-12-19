@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.ai import guidance, llm
-from app.api.deps import DB, OrgCtx, PageParams, StudentUser
+from app.api.deps import DB, OrgCtx, PageParams, StudentUser, VerifiedOrgCtx
 from app.core.errors import BadRequest, NotFound
 from app.matching import semantic
 from app.matching.engine import replay
@@ -96,7 +96,7 @@ def _candidate(db, m: MatchingResult, u: User, org, applied: set) -> dict:
 
 
 @router.get("/organizations/{org_id}/opportunities/{opp_id}/matching-candidates")
-def matching_candidates(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, page: PageParams,
+def matching_candidates(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB, page: PageParams,
                         min_score: float = Query(40, ge=0, le=100), eligible_only: bool = False):
     o = db.get(Opportunity, opp_id)
     if not o or o.organization_id != ctx.org.id:
@@ -117,7 +117,7 @@ def matching_candidates(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, page: PageParams
 
 
 @router.get("/organizations/{org_id}/candidates")
-def search_candidates(ctx: OrgCtx, db: DB, page: PageParams, skill: list[str] = Query(default_factory=list),
+def search_candidates(ctx: VerifiedOrgCtx, db: DB, page: PageParams, skill: list[str] = Query(default_factory=list),
                       q: str | None = Query(None, max_length=100), location: str | None = None):
     """Search students who allow discovery by verified organizations (or are public)."""
     from app.matching.normalizer import get_index
@@ -150,7 +150,7 @@ def search_candidates(ctx: OrgCtx, db: DB, page: PageParams, skill: list[str] = 
 
 
 @router.get("/organizations/{org_id}/candidates/{student_id}")
-def candidate_profile(student_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def candidate_profile(student_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     applied = bool(db.scalar(select(Application.id).where(Application.student_id == student_id,
                                                           Application.organization_id == ctx.org.id)))
     prof = student_profile_for_org(db, student_id, ctx.org, applied)

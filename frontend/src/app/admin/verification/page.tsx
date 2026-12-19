@@ -10,13 +10,13 @@ import { Alert, Card, EmptyState, ErrorState, PageHeader, Spinner, StatusBadge, 
 type Row = { id: string; organization_id: string; organization: string; org_type: string; country: string | null; submitted_at: string; status: string; submission_note: string | null; documents: number };
 
 export default function Page() {
-  const [status, setStatus] = React.useState("under_review");
+  const [status, setStatus] = React.useState("pending");
   const r = useQuery({ queryKey: ["admin-verif", status], queryFn: () => api.get<Row[]>("/admin/verification-requests", { status }) });
   return (
     <div>
       <PageHeader title="Verification queue" description="Oldest requests first." actions={
         <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Request status" className="w-52">
-          {["under_review", "approved", "rejected", "corrections_requested"].map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          {[["pending","Pending (review + corrections)"],["under_review","Under review"],["corrections_requested","Corrections requested"],["approved","Approved"],["rejected","Rejected"]].map(([v,l]) => <option key={v} value={v}>{l}</option>)}
         </Select>} />
       <Alert tone="amber" className="mb-4">Check registration documents, the official website and contact details. Email verification alone does not prove that an organization legally exists.</Alert>
       {r.isLoading ? <Spinner /> : r.error ? <ErrorState error={r.error} /> : r.data?.length ? (

@@ -21,8 +21,6 @@ export function SiteHeader() {
   const navLinks = [
     { href: "/opportunities", label: "Opportunities" },
     { href: "/organizations", label: "Organizations" },
-    { href: "/projects", label: "Projects" },
-    { href: "/project-ideas", label: "Project ideas" },
   ];
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">

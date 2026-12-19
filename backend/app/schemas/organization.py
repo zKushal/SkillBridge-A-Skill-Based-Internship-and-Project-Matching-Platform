@@ -10,15 +10,13 @@ from app.schemas.common import ORM
 
 
 class OrgUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=2, max_length=200)
-    org_type: OrgType | None = None
+    # name, org_type, official_email are locked after registration
     industry: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=5000)
     registration_number: str | None = Field(default=None, max_length=100)
     pan_vat_number: str | None = Field(default=None, max_length=100)
     website: HttpUrl | None = None
     established_date: date | None = None
-    official_email: EmailStr | None = None
     contact_phone: str | None = Field(default=None, max_length=40)
     address: str | None = Field(default=None, max_length=300)
     country: str | None = Field(default=None, max_length=100)

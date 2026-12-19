@@ -89,8 +89,13 @@ def owners(db: Session, org: Organization) -> list[User]:
 def decide(db: Session, org: Organization, admin: User, decision: str, reason: str | None, notes: str | None) -> None:
     v = latest_request(db, org.id)
     if decision in ("approve", "reject", "request_corrections"):
-        if org.verification_status != S.UNDER_REVIEW or not v or v.status != "under_review":
-            raise BadRequest("There is no pending verification request for this organization", "invalid_state")
+        if org.verification_status not in (S.UNDER_REVIEW, S.EMAIL_VERIFIED, S.CORRECTIONS_REQUESTED):
+            raise BadRequest("There is no reviewable verification request for this organization", "invalid_state")
+        if v is None or v.status != "under_review":
+            v = OrganizationVerification(organization_id=org.id, submitted_by=org.created_by, submitted_at=now(),
+                                         submission_note="Created by administrator review")
+            db.add(v)
+            db.flush()
     if decision in ("reject", "request_corrections", "suspend", "revoke") and not (reason and reason.strip()):
         raise BadRequest("A reason is required for this decision", "reason_required")
     vid = v.id if v else None

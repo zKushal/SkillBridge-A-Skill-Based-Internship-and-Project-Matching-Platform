@@ -11,7 +11,7 @@ export default function NewOpp() {
   return (
     <div>
       <PageHeader title="New opportunity" description="Saved as a draft. Publish it from the opportunity page once your organization is verified." />
-      <WithOrg>{(orgId) => <OpportunityForm orgId={orgId} onSaved={(o) => { qc.invalidateQueries({ queryKey: ["org-opps"] }); router.push(`/provider/opportunities/${o.id}`); }} />}</WithOrg>
+      <WithOrg requireVerified>{(orgId) => <OpportunityForm orgId={orgId} onSaved={(o) => { qc.invalidateQueries({ queryKey: ["org-opps"] }); router.push(`/provider/opportunities/${o.id}`); }} />}</WithOrg>
     </div>
   );
 }

@@ -48,7 +48,14 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const d = r.data!;
   const o = d.organization;
   const st = o.verification_status;
-  const available = st === "under_review" ? ["approve", "request_corrections", "reject", "suspend"] : st === "suspended" ? ["reinstate"] : st === "verified" ? ["revoke", "suspend"] : ["suspend"];
+  const available =
+    ["under_review", "corrections_requested", "email_verified", "rejected"].includes(st)
+      ? ["approve", "request_corrections", "reject", "suspend"]
+      : st === "suspended"
+        ? ["reinstate"]
+        : st === "verified"
+          ? ["revoke", "suspend"]
+          : ["suspend"];
   const dd = decision ? DECISIONS[decision] : null;
   const s = (k: string) => (o[k] == null || o[k] === "" ? "—" : String(o[k]));
   return (

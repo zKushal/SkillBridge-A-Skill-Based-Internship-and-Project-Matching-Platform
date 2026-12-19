@@ -157,9 +157,9 @@ def me(user: CurrentUser, db: DB):
 
 @router.patch("/me", response_model=MeOut)
 def update_me(data: UserUpdate, user: CurrentUser, db: DB):
-    for k, v in data.model_dump(exclude_unset=True).items():
-        setattr(user, k, v)
-    db.commit()
+    # Registration details are locked after signup; only password change is allowed.
+    if data.model_dump(exclude_unset=True):
+        raise AppError(403, "profile_locked", "Registration details cannot be changed after signup. Only password can be changed.")
     return build_me(db, user)
 
 

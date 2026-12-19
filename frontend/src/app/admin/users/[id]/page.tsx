@@ -13,10 +13,9 @@ import { ReasonDialog } from "@/components/admin/reason-dialog";
 
 type Detail = {
   id: string; full_name: string; email: string; phone: string | null; roles: string[]; status: string; suspension_reason: string | null;
-  email_verified_at: string | null; created_at: string; last_login_at: string | null; applications: number;
+  email_verified_at: string | null; created_at: string; last_login_at: string | null;
   organizations: { id: string; name: string; role: string; active: boolean }[];
   login_history: { at: string; success: boolean; reason: string | null; ip: string | null }[];
-  audit: { at: string; action: string; entity: string; details: Record<string, unknown> | null }[];
 };
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -46,16 +45,11 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         ["Status", <StatusBadge key="s" status={u.status} />], ["Roles", u.roles.map(label).join(", ")],
         ["Email verified", u.email_verified_at ? fmtDate(u.email_verified_at, true) : "No"], ["Phone", u.phone || "—"],
         ["Joined", fmtDate(u.created_at)], ["Last login", u.last_login_at ? fmtDate(u.last_login_at, true) : "Never"],
-        ["Applications", u.applications],
         ["Organizations", u.organizations.length ? u.organizations.map((o) => <Link key={o.id} className="mr-2 text-brand-700 hover:underline" href={`/admin/organizations/${o.id}`}>{o.name} ({label(o.role)}{o.active ? "" : ", inactive"})</Link>) : "—"],
       ]} /></CardBody></Card>
       <Card><CardHeader title="Recent sign-in attempts" /><CardBody>
         {u.login_history.length ? <Table><thead><tr><Th>When</Th><Th>Result</Th><Th>Reason</Th><Th>IP</Th></tr></thead><tbody>{u.login_history.map((l, i) => (
           <tr key={i}><Td>{fmtDate(l.at, true)}</Td><Td>{l.success ? "Success" : "Failed"}</Td><Td>{l.reason ? label(l.reason) : "—"}</Td><Td className="font-mono text-xs">{l.ip || "—"}</Td></tr>))}</tbody></Table> : <EmptyState title="No sign-ins recorded" />}
-      </CardBody></Card>
-      <Card><CardHeader title="Audit trail" /><CardBody>
-        {u.audit.length ? <Table><thead><tr><Th>When</Th><Th>Action</Th><Th>Entity</Th><Th>Details</Th></tr></thead><tbody>{u.audit.map((a, i) => (
-          <tr key={i}><Td>{fmtDate(a.at, true)}</Td><Td className="font-mono text-xs">{a.action}</Td><Td>{a.entity}</Td><Td className="max-w-md truncate font-mono text-xs">{a.details ? JSON.stringify(a.details) : ""}</Td></tr>))}</tbody></Table> : <EmptyState title="No audit entries" />}
       </CardBody></Card>
       <ReasonDialog open={!!action} onOpenChange={(o) => !o && setAction(null)} title={`${label(action || "")} ${u.full_name}`}
         description={action === "suspend" || action === "deactivate" ? "All of this user's sessions will be signed out." : undefined}

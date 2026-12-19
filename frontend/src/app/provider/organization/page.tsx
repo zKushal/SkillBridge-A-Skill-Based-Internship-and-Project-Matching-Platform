@@ -35,6 +35,9 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
   const save = useMutation({
     mutationFn: () => {
       const body: Record<string, unknown> = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === "" ? null : x]));
+      delete body.name;
+      delete body.org_type;
+      delete body.official_email;
       body.social_links = Object.fromEntries(Object.entries(social).filter(([, x]) => x));
       return api.patch(`/organizations/${orgId}`, body);
     },
@@ -58,13 +61,13 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
           {err && <Alert tone="red">{err}</Alert>}
           {!canEdit && <Alert tone="blue">Your role can view but not edit the organization profile.</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" htmlFor="name" required><Input id="name" disabled={!canEdit} value={v.name || ""} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
-            <Field label="Type" htmlFor="org_type" required><Select id="org_type" disabled={!canEdit} value={v.org_type || ""} onChange={(e) => setV({ ...v, org_type: e.target.value })}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
+            <Field label="Name" htmlFor="name"><Input id="name" disabled value={v.name || ""} /></Field>
+            <Field label="Type" htmlFor="org_type"><Select id="org_type" disabled value={v.org_type || ""}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
             {t("industry", "Industry")}
-            <Field label="Company size" htmlFor="company_size"><Select id="company_size" disabled={!canEdit} value={v.company_size || ""} onChange={(e) => setV({ ...v, company_size: e.target.value })}><option value="">—</option>{["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"].map((x) => <option key={x}>{x}</option>)}</Select></Field>
+            <Field label="Company size" htmlFor="company_size"><Select id="company_size" disabled={!canEdit} value={v.company_size || ""} onChange={(e) => setV({ ...v, company_size: e.target.value })}><option value="">-</option>{["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"].map((x) => <option key={x}>{x}</option>)}</Select></Field>
             {t("registration_number", "Registration number")}{t("pan_vat_number", "PAN / VAT")}
             {t("website", "Website", { type: "url" })}{t("established_date", "Established", { type: "date" })}
-            {t("official_email", "Official email", { type: "email" })}
+            <Field label="Official email" htmlFor="official_email"><Input id="official_email" type="email" disabled value={v.official_email || ""} /></Field>
             <Field label="Contact phone" htmlFor="contact_phone">
               <PhoneInput id="contact_phone" disabled={!canEdit} value={v.contact_phone || ""} onChange={(val) => setV({ ...v, contact_phone: val })} defaultCountryName={v.country || "Nepal"} />
             </Field>
@@ -88,13 +91,19 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
           {o.logo_file_id ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={fileUrl(o.logo_file_id, { thumb: true })} alt="Logo" className="h-24 w-24 rounded-md object-cover" />) : <div className="h-24 w-24 rounded-md bg-slate-100" />}
-          {canEdit && <UploadButton url={`/organizations/${orgId}/logo`} accept=".jpg,.jpeg,.png" label="Upload logo" extra={{ kind: "logo" }} onDone={() => qc.invalidateQueries({ queryKey: ["org", orgId] })} />}
+          {canEdit && <div className="flex flex-wrap gap-2">
+            <UploadButton url={`/organizations/${orgId}/logo`} accept=".jpg,.jpeg,.png,.webp" label="Upload logo" extra={{ kind: "logo" }} onDone={() => qc.invalidateQueries({ queryKey: ["org", orgId] })} />
+            {o.logo_file_id && <Button size="sm" variant="outline" onClick={async () => { try { await api.del(`/organizations/${orgId}/logo?kind=logo`); toast.success("Logo removed"); qc.invalidateQueries({ queryKey: ["org", orgId] }); } catch (e) { toast.error(errorMessage(e)); } }}>Remove</Button>}
+          </div>}
         </CardBody></Card>
         <Card><CardHeader title="Cover image" /><CardBody className="flex flex-col items-center gap-3">
           {o.cover_file_id ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={fileUrl(o.cover_file_id)} alt="Cover" className="h-24 w-full rounded-md object-cover" />) : <div className="h-24 w-full rounded-md bg-slate-100" />}
-          {canEdit && <UploadButton url={`/organizations/${orgId}/logo`} accept=".jpg,.jpeg,.png" label="Upload cover" extra={{ kind: "cover" }} onDone={() => qc.invalidateQueries({ queryKey: ["org", orgId] })} />}
+          {canEdit && <div className="flex flex-wrap gap-2">
+            <UploadButton url={`/organizations/${orgId}/logo`} accept=".jpg,.jpeg,.png,.webp" label="Upload cover" extra={{ kind: "cover" }} onDone={() => qc.invalidateQueries({ queryKey: ["org", orgId] })} />
+            {o.cover_file_id && <Button size="sm" variant="outline" onClick={async () => { try { await api.del(`/organizations/${orgId}/logo?kind=cover`); toast.success("Cover removed"); qc.invalidateQueries({ queryKey: ["org", orgId] }); } catch (e) { toast.error(errorMessage(e)); } }}>Remove</Button>}
+          </div>}
         </CardBody></Card>
         {o.verification_status === "verified" && <a className="block text-center text-sm text-brand-700 hover:underline" href={`/organizations/${o.slug}`} target="_blank" rel="noreferrer">View public page</a>}
       </div>

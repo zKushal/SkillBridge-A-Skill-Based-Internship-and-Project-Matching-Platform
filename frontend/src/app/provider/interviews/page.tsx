@@ -12,7 +12,7 @@ import { WithOrg } from "@/components/common/org-guard";
 import { InterviewSummary, type InterviewView } from "@/components/common/interview-card";
 
 export default function Page() {
-  return <div><PageHeader title="Interviews" description="Times are shown in your browser's timezone; each interview also lists the timezone it was scheduled in." /><WithOrg>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
+  return <div><PageHeader title="Interviews" description="Times are shown in your browser's timezone; each interview also lists the timezone it was scheduled in." /><WithOrg requireVerified>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
 }
 
 function Inner({ orgId }: { orgId: string }) {

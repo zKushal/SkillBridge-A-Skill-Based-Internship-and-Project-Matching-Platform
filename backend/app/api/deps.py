@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.errors import AppError, Forbidden
 from app.database.session import get_db
 from app.models import Organization, OrganizationMember, Permission, RolePermission, User, UserRole, UserSession
-from app.models.enums import AccountStatus, OrgMemberRole, RoleName
+from app.models.enums import AccountStatus, OrgMemberRole, OrgVerificationStatus, RoleName
 from app.permissions.org import org_can
 from app.security.tokens import hash_token, tokens_equal
 
@@ -138,6 +138,10 @@ class OrgContext:
         if not org_can(self.member.role, action):
             raise Forbidden(f"Your organization role ({self.member.role.value}) cannot {action.replace('_', ' ')}")
 
+    def require_verified(self) -> None:
+        if self.org.verification_status != OrgVerificationStatus.VERIFIED:
+            raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
+
 
 def get_membership(db: Session, user_id: uuid.UUID, org_id: uuid.UUID) -> OrganizationMember | None:
     return db.scalar(
@@ -158,7 +162,14 @@ def get_org_context(org_id: uuid.UUID, user: ProviderUser, db: DB) -> OrgContext
     return OrgContext(member.organization, member, user)
 
 
+def get_verified_org_context(org_id: uuid.UUID, user: ProviderUser, db: DB) -> OrgContext:
+    ctx = get_org_context(org_id, user, db)
+    ctx.require_verified()
+    return ctx
+
+
 OrgCtx = Annotated[OrgContext, Depends(get_org_context)]
+VerifiedOrgCtx = Annotated[OrgContext, Depends(get_verified_org_context)]
 
 
 class Page:

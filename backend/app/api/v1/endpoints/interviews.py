@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 from sqlalchemy import select
 
-from app.api.deps import DB, OrgCtx, StudentUser
+from app.api.deps import DB, OrgCtx, StudentUser, VerifiedOrgCtx
 from app.core.errors import BadRequest, NotFound
 from app.models import Application, ApplicationStatusHistory, Interview, OrganizationMember, User
 from app.models.enums import ApplicationStatus, InterviewStatus, InterviewType
@@ -77,7 +77,7 @@ def _student(i: Interview, org_name: str, title: str) -> dict:
 
 
 @router.get("/organizations/{org_id}")
-def org_interviews(ctx: OrgCtx, db: DB, upcoming: bool = False):
+def org_interviews(ctx: VerifiedOrgCtx, db: DB, upcoming: bool = False):
     stmt = select(Interview, User.full_name).join(User, User.id == Interview.student_id).where(Interview.organization_id == ctx.org.id)
     if upcoming:
         stmt = stmt.where(Interview.scheduled_at >= datetime.now(timezone.utc))
@@ -85,7 +85,7 @@ def org_interviews(ctx: OrgCtx, db: DB, upcoming: bool = False):
 
 
 @router.post("/organizations/{org_id}", status_code=201)
-def schedule(data: InterviewIn, ctx: OrgCtx, db: DB):
+def schedule(data: InterviewIn, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_interviews")
     a = db.get(Application, data.application_id)
     if not a or a.organization_id != ctx.org.id:
@@ -125,7 +125,7 @@ def schedule(data: InterviewIn, ctx: OrgCtx, db: DB):
 
 
 @router.patch("/organizations/{org_id}/{interview_id}")
-def update_interview(interview_id: uuid.UUID, data: InterviewUpdate, ctx: OrgCtx, db: DB):
+def update_interview(interview_id: uuid.UUID, data: InterviewUpdate, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_interviews")
     i = db.get(Interview, interview_id)
     if not i or i.organization_id != ctx.org.id:

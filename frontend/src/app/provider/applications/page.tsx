@@ -15,7 +15,7 @@ import { WithOrg } from "@/components/common/org-guard";
 
 type Row = { id: string; status: string; submitted_at: string; student: { id: string; full_name: string }; opportunity: { id: string; title: string }; match_score: number | null; is_eligible: boolean | null; matched_skills: string[]; missing_skills: string[] };
 
-export default function Page() { return <Suspense fallback={<Spinner />}><div><PageHeader title="Applications" /><WithOrg>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div></Suspense>; }
+export default function Page() { return <Suspense fallback={<Spinner />}><div><PageHeader title="Applications" /><WithOrg requireVerified>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div></Suspense>; }
 
 function Inner({ orgId }: { orgId: string }) {
   const sp = useSearchParams();

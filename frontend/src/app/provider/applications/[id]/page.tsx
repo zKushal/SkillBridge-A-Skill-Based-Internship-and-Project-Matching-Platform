@@ -30,7 +30,7 @@ type Detail = {
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <WithOrg>{(orgId, role) => <AppDetail orgId={orgId} id={id} canManage={role !== "read_only"} />}</WithOrg>;
+  return <WithOrg requireVerified>{(orgId, role) => <AppDetail orgId={orgId} id={id} canManage={role !== "read_only"} />}</WithOrg>;
 }
 
 function AppDetail({ orgId, id, canManage }: { orgId: string; id: string; canManage: boolean }) {

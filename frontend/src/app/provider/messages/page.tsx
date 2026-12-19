@@ -8,5 +8,5 @@ import { MessagesView } from "@/components/common/messages-view";
 export default function Page() { return <Suspense fallback={<Spinner />}><Inner /></Suspense>; }
 function Inner() {
   const student = useSearchParams().get("student") || undefined;
-  return <div><PageHeader title="Messages" /><WithOrg>{(orgId) => <MessagesView orgId={orgId} startWith={student ? { studentId: student } : undefined} />}</WithOrg></div>;
+  return <div><PageHeader title="Messages" /><WithOrg requireVerified>{(orgId) => <MessagesView orgId={orgId} startWith={student ? { studentId: student } : undefined} />}</WithOrg></div>;
 }

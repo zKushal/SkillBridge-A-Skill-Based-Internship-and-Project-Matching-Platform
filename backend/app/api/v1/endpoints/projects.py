@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import DB, CurrentUser, OptionalUser, PageParams, get_membership
 from app.core.errors import AppError, BadRequest, Forbidden, NotFound
+from app.models.enums import OrgVerificationStatus
 from app.models import (
     Organization,
     ProjectApplication,
@@ -78,14 +79,21 @@ def now():
     return datetime.now(timezone.utc)
 
 
-def _can_manage(db, p: ProjectOpportunity, user) -> bool:
+def _can_manage(db, p: ProjectOpportunity, user, *, require_verified: bool = False) -> bool:
     if not user:
         return False
     if p.owner_user_id == user.id or "admin" in user.role_names:
+        if require_verified and p.organization_id:
+            org = db.get(Organization, p.organization_id)
+            return bool(org and org.verification_status == OrgVerificationStatus.VERIFIED)
         return True
     if p.organization_id:
         m = get_membership(db, user.id, p.organization_id)
-        return bool(m and org_can(m.role, "manage_projects"))
+        if not (m and org_can(m.role, "manage_projects")):
+            return False
+        if require_verified and m.organization.verification_status != OrgVerificationStatus.VERIFIED:
+            return False
+        return True
     return False
 
 
@@ -161,8 +169,11 @@ def browse(db: DB, user: OptionalUser, page: PageParams, q: str | None = Query(N
 
 @router.get("/organization/{org_id}")
 def org_projects(org_id: uuid.UUID, user: CurrentUser, db: DB):
-    if not get_membership(db, user.id, org_id):
+    m = get_membership(db, user.id, org_id)
+    if not m or m.organization.deleted_at:
         raise NotFound("Organization")
+    if m.organization.verification_status != OrgVerificationStatus.VERIFIED:
+        raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
     rows = db.scalars(select(ProjectOpportunity).where(ProjectOpportunity.organization_id == org_id)
                       .order_by(ProjectOpportunity.created_at.desc())).all()
     out = []
@@ -190,8 +201,8 @@ def create(data: ProjectIn, user: CurrentUser, db: DB):
         if not m or not org_can(m.role, "manage_projects"):
             raise Forbidden("You cannot publish projects for this organization")
         org = db.get(Organization, data.organization_id)
-        if data.status != PS.DRAFT and not org.is_verified:
-            raise AppError(403, "organization_not_verified", "Only verified organizations can publish projects; save as draft.")
+        if org.verification_status != OrgVerificationStatus.VERIFIED:
+            raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
     elif "student" not in user.role_names and "admin" not in user.role_names:
         raise Forbidden("Choose an organization to publish this project")
     d = data.model_dump(exclude={"skills"})
@@ -216,7 +227,7 @@ def detail(project_id: uuid.UUID, db: DB, user: OptionalUser):
 @router.put("/{project_id}")
 def update(project_id: uuid.UUID, data: ProjectIn, user: CurrentUser, db: DB):
     p = db.get(ProjectOpportunity, project_id)
-    if not p or not _can_manage(db, p, user):
+    if not p or not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     d = data.model_dump(exclude={"skills", "organization_id"})
     for k, v in d.items():
@@ -229,7 +240,7 @@ def update(project_id: uuid.UUID, data: ProjectIn, user: CurrentUser, db: DB):
 @router.post("/{project_id}/status")
 def set_status(project_id: uuid.UUID, data: StatusIn, user: CurrentUser, db: DB):
     p = db.get(ProjectOpportunity, project_id)
-    if not p or not _can_manage(db, p, user):
+    if not p or not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     p.status = data.status
     db.commit()
@@ -240,7 +251,7 @@ def set_status(project_id: uuid.UUID, data: StatusIn, user: CurrentUser, db: DB)
 async def upload_file(project_id: uuid.UUID, user: CurrentUser, db: DB, file: UploadFile = File(...),
                       kind: str = Form("file", pattern="^(file|image)$")):
     p = db.get(ProjectOpportunity, project_id)
-    if not p or not _can_manage(db, p, user):
+    if not p or not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     data = await read_upload(file)
     if kind == "image":
@@ -304,7 +315,7 @@ def join(project_id: uuid.UUID, data: JoinIn, user: CurrentUser, db: DB):
 @router.get("/{project_id}/applications")
 def applications(project_id: uuid.UUID, user: CurrentUser, db: DB):
     p = db.get(ProjectOpportunity, project_id)
-    if not p or not _can_manage(db, p, user):
+    if not p or not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     rows = db.execute(select(ProjectApplication, User.full_name).join(User, User.id == ProjectApplication.user_id)
                       .where(ProjectApplication.project_id == p.id).order_by(ProjectApplication.created_at.desc())).all()
@@ -315,7 +326,7 @@ def applications(project_id: uuid.UUID, user: CurrentUser, db: DB):
 @router.post("/{project_id}/applications/{app_id}")
 def decide(project_id: uuid.UUID, app_id: uuid.UUID, data: DecideIn, user: CurrentUser, db: DB):
     p = db.get(ProjectOpportunity, project_id)
-    if not p or not _can_manage(db, p, user):
+    if not p or not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     a = db.get(ProjectApplication, app_id)
     if not a or a.project_id != p.id:
@@ -348,7 +359,7 @@ def remove_member(project_id: uuid.UUID, user_id: uuid.UUID, user: CurrentUser, 
     p = db.get(ProjectOpportunity, project_id)
     if not p:
         raise NotFound("Project")
-    if user_id != user.id and not _can_manage(db, p, user):
+    if user_id != user.id and not _can_manage(db, p, user, require_verified=True):
         raise NotFound("Project")
     if user_id == p.owner_user_id:
         raise BadRequest("The project owner cannot be removed")

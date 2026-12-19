@@ -17,7 +17,7 @@ type Invite = { id: string; email: string; role: string; expires_at: string; acc
 const ROLE_HELP: Record<string, string> = { owner: "Full control including members and documents", hr_manager: "Manage profile, opportunities, applications and interviews", recruiter: "Manage opportunities, applications and interviews", read_only: "View only" };
 
 export default function Members() {
-  return <div><PageHeader title="Team members" description="Invite colleagues and control what they can do." /><WithOrg>{(orgId, role) => <Inner orgId={orgId} isOwner={role === "owner"} />}</WithOrg></div>;
+  return <div><PageHeader title="Team members" description="Invite colleagues and control what they can do." /><WithOrg requireVerified>{(orgId, role) => <Inner orgId={orgId} isOwner={role === "owner"} />}</WithOrg></div>;
 }
 
 function Inner({ orgId, isOwner }: { orgId: string; isOwner: boolean }) {

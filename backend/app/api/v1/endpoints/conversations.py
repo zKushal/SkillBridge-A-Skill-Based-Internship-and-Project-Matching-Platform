@@ -55,6 +55,8 @@ def _side(db, conv: Conversation, user) -> str:
         return "student"
     m = get_membership(db, user.id, conv.organization_id)
     if m and org_can(m.role, "view"):
+        if m.organization.verification_status != OrgVerificationStatus.VERIFIED:
+            raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
         return "organization"
     raise NotFound("Conversation")
 
@@ -113,8 +115,10 @@ def _send(db, conv: Conversation, user, side: str, body: str) -> Message:
 def list_conversations(user: CurrentUser, db: DB, organization_id: uuid.UUID | None = None):
     if organization_id:
         m = get_membership(db, user.id, organization_id)
-        if not m:
+        if not m or m.organization.deleted_at:
             raise NotFound("Organization")
+        if m.organization.verification_status != OrgVerificationStatus.VERIFIED:
+            raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
         rows = db.scalars(select(Conversation).where(Conversation.organization_id == organization_id)
                           .order_by(Conversation.last_message_at.desc().nulls_last())).all()
         return [_out(db, c, user, "organization") for c in rows]
@@ -132,6 +136,8 @@ def start(data: StartIn, user: CurrentUser, db: DB):
     if member:
         if not org_can(member.role, "message_candidates"):
             raise Forbidden("Your organization role cannot message candidates")
+        if member.organization.verification_status != OrgVerificationStatus.VERIFIED:
+            raise AppError(403, "org_not_verified", "Organization verification must be approved before this action is available")
         if not data.student_id:
             raise BadRequest("student_id is required")
         student = db.get(User, data.student_id)

@@ -10,7 +10,7 @@ import { CandidateProfileView, type CandidateProfile } from "@/components/provid
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  return <WithOrg>{(orgId) => <Inner orgId={orgId} id={id} />}</WithOrg>;
+  return <WithOrg requireVerified>{(orgId) => <Inner orgId={orgId} id={id} />}</WithOrg>;
 }
 
 function Inner({ orgId, id }: { orgId: string; id: string }) {

@@ -8,7 +8,7 @@ import { Card, CardBody, CardHeader, EmptyState, ErrorState, PageHeader, Spinner
 import { WithOrg } from "@/components/common/org-guard";
 
 export default function Page() {
-  return <div className="space-y-6"><PageHeader title="Analytics" description="Calculated from your organization's real listings, views and applications." /><WithOrg>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
+  return <div className="space-y-6"><PageHeader title="Analytics" description="Calculated from your organization's real listings, views and applications." /><WithOrg requireVerified>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
 }
 
 function Inner({ orgId }: { orgId: string }) {

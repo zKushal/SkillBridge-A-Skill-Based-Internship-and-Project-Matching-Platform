@@ -67,7 +67,7 @@ function PreferencesCard() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Preferred locations" hint="Comma separated"><Input value={locs} onChange={(e) => setLocs(e.target.value)} /></Field>
         <Field label="Preferred domains" hint="Comma separated"><Input value={domains} onChange={(e) => setDomains(e.target.value)} /></Field>
-        <Field label="Expected minimum pay"><Input type="number" min={0} value={v.expected_min_compensation ?? ""} onChange={(e) => setV({ ...v, expected_min_compensation: e.target.value ? Number(e.target.value) : null })} /></Field>
+        <Field label="Expected minimum pay"><Input type="number" min={0} step="any" value={v.expected_min_compensation ?? ""} onChange={(e) => setV({ ...v, expected_min_compensation: e.target.value ? Math.max(0, Number(e.target.value)) : null })} /></Field>
         <Field label="Currency"><Input maxLength={3} value={v.currency ?? ""} onChange={(e) => setV({ ...v, currency: e.target.value.toUpperCase() })} placeholder="NPR" /></Field>
         <Field label="Available from"><Input type="date" value={v.available_from ?? ""} onChange={(e) => setV({ ...v, available_from: e.target.value })} /></Field>
       </div>

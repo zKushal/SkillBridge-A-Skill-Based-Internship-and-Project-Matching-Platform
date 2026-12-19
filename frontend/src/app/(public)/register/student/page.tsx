@@ -75,6 +75,7 @@ export default function RegisterStudent() {
         setWait(Number((e.details as { retry_after?: number } | undefined)?.retry_after) || RESEND_SECONDS);
         return;
       }
+      if (e instanceof ApiError && e.code === "email_taken") { setFieldError("email" as any, { message: e.message }); return; }
       setError(applyServerErrors(e, setFieldError, FIELDS));
     }
   };
@@ -97,7 +98,8 @@ export default function RegisterStudent() {
       if (e instanceof ApiError && e.fieldErrors.some((f) => f.field.split(".").pop() !== "otp")) {
         // A detail was rejected by the server: go back to the form and show it there.
         setPending(null);
-        setError(applyServerErrors(e, setFieldError, FIELDS));
+        if (e instanceof ApiError && e.code === "email_taken") { setFieldError("email" as any, { message: e.message }); return; }
+      setError(applyServerErrors(e, setFieldError, FIELDS));
       } else {
         setCodeError(errorText(e));
       }
@@ -141,7 +143,6 @@ export default function RegisterStudent() {
   return (
     <AuthCard title="Student registration" subtitle="We will email you a 6-digit code to confirm your address before creating your account.">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {error && <Alert tone="red">{error}</Alert>}
         {f("full_name", "Full name", { autoComplete: "name" })}
         {f("email", "Email", { type: "email", autoComplete: "email" })}
         <Field label="Phone number" htmlFor="phone" error={errors.phone?.message} required>
@@ -171,6 +172,7 @@ export default function RegisterStudent() {
         <Field error={errors.accept_terms?.message}>
           <Checkbox {...register("accept_terms")} label={<>I accept the <Link href="/terms" className="text-brand-700 underline" target="_blank">terms of use</Link> and <Link href="/privacy" className="text-brand-700 underline" target="_blank">privacy policy</Link>.</>} />
         </Field>
+        {error && <Alert tone="red">{error}</Alert>}
         <Button type="submit" className="w-full" loading={isSubmitting}>Continue</Button>
         <p className="text-center text-sm text-slate-500">Already registered? <Link href="/login?as=student" className="text-brand-700 hover:underline">Log in</Link></p>
       </form>

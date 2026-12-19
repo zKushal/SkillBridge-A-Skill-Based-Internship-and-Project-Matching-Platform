@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.errors import BadRequest
 
 DOC_TYPES = {"pdf", "jpg", "jpeg", "png", "docx"}
-IMAGE_TYPES = {"jpg", "jpeg", "png"}
+IMAGE_TYPES = {"jpg", "jpeg", "png", "webp"}
 
 CONTENT_TYPES = {
     "pdf": "application/pdf",

@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Date, cast, func, select, text
 
 from app.ai.guidance import top_requested_skills
-from app.api.deps import DB, CurrentUser, OrgCtx, StudentUser
+from app.api.deps import DB, CurrentUser, OrgCtx, StudentUser, VerifiedOrgCtx
 from app.core.config import settings
 from app.core.errors import BadRequest
 from app.matching import semantic
@@ -123,7 +123,7 @@ def student_analytics(user: StudentUser, db: DB):
 
 
 @router.get("/analytics/organizations/{org_id}")
-def provider_analytics(ctx: OrgCtx, db: DB, start: date | None = None, end: date | None = None):
+def provider_analytics(ctx: VerifiedOrgCtx, db: DB, start: date | None = None, end: date | None = None):
     ctx.require("view_analytics")
     end = end or date.today()
     start = start or end - timedelta(days=29)

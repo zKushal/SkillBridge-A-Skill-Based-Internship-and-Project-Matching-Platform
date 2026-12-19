@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.extraction import extract_vacancy
 from app.ai.guidance import opportunity_suggestions
-from app.api.deps import DB, OptionalUser, OrgCtx, PageParams, StudentUser
+from app.api.deps import DB, OptionalUser, OrgCtx, PageParams, StudentUser, VerifiedOrgCtx
 from app.core.errors import AppError, BadRequest, NotFound
 from app.matching.normalizer import get_index
 from app.matching.service import similar_opportunities
@@ -66,7 +66,7 @@ def _full(db, o: Opportunity) -> dict:
 
 # ================================================================== provider management
 @router.get("/organizations/{org_id}/opportunities")
-def list_org_opportunities(ctx: OrgCtx, db: DB, page: PageParams, status: ST | None = None, q: str | None = None):
+def list_org_opportunities(ctx: VerifiedOrgCtx, db: DB, page: PageParams, status: ST | None = None, q: str | None = None):
     stmt = select(Opportunity).where(Opportunity.organization_id == ctx.org.id, Opportunity.deleted_at.is_(None))
     if status:
         stmt = stmt.where(Opportunity.status == status)
@@ -87,7 +87,7 @@ def list_org_opportunities(ctx: OrgCtx, db: DB, page: PageParams, status: ST | N
 
 
 @router.post("/organizations/{org_id}/opportunities", status_code=201)
-def create_opportunity(data: OpportunityIn, ctx: OrgCtx, db: DB):
+def create_opportunity(data: OpportunityIn, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     o = Opportunity(organization_id=ctx.org.id, organization=ctx.org, created_by=ctx.user.id, status=ST.DRAFT,
                     title=data.title, short_description=data.short_description, description=data.description,
@@ -103,12 +103,12 @@ def create_opportunity(data: OpportunityIn, ctx: OrgCtx, db: DB):
 
 
 @router.get("/organizations/{org_id}/opportunities/{opp_id}")
-def get_org_opportunity(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def get_org_opportunity(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     return _full(db, _org_opp(db, ctx, opp_id))
 
 
 @router.put("/organizations/{org_id}/opportunities/{opp_id}")
-def update_opportunity(opp_id: uuid.UUID, data: OpportunityIn, ctx: OrgCtx, db: DB):
+def update_opportunity(opp_id: uuid.UUID, data: OpportunityIn, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
     if o.status in (ST.CLOSED, ST.EXPIRED) and data.application_deadline and data.application_deadline <= svc.now():
@@ -165,27 +165,27 @@ def _transition(db, ctx, opp_id, action: str, reason: str | None = None) -> dict
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/publish")
-def publish(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def publish(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     return _transition(db, ctx, opp_id, "publish")
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/pause")
-def pause(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def pause(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     return _transition(db, ctx, opp_id, "pause")
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/close")
-def close(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, data: StatusAction | None = None):
+def close(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB, data: StatusAction | None = None):
     return _transition(db, ctx, opp_id, "close", data.reason if data else None)
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/reopen")
-def reopen(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def reopen(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     return _transition(db, ctx, opp_id, "reopen")
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/duplicate", status_code=201)
-def duplicate(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def duplicate(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     src = _org_opp(db, ctx, opp_id)
     cols = [c.key for c in Opportunity.__table__.columns if c.key not in {
@@ -215,7 +215,7 @@ def duplicate(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
 
 
 @router.delete("/organizations/{org_id}/opportunities/{opp_id}", response_model=Message)
-def delete_draft(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def delete_draft(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
     if o.status not in (ST.DRAFT, ST.REJECTED):
@@ -227,7 +227,7 @@ def delete_draft(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/banner")
-async def upload_banner(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, file: UploadFile = File(...),
+async def upload_banner(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB, file: UploadFile = File(...),
                         kind: str = Form("banner", pattern="^(banner|image)$")):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
@@ -245,7 +245,7 @@ async def upload_banner(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, file: UploadFile
 
 
 @router.delete("/organizations/{org_id}/opportunities/{opp_id}/images/{file_id}")
-def remove_image(opp_id: uuid.UUID, file_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def remove_image(opp_id: uuid.UUID, file_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
     if o.banner_file_id == file_id:
@@ -256,7 +256,7 @@ def remove_image(opp_id: uuid.UUID, file_id: uuid.UUID, ctx: OrgCtx, db: DB):
 
 
 @router.post("/organizations/{org_id}/opportunities/{opp_id}/attachments", status_code=201)
-async def add_attachment(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, file: UploadFile = File(...), title: str = Form(..., max_length=200)):
+async def add_attachment(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB, file: UploadFile = File(...), title: str = Form(..., max_length=200)):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
     data = await read_upload(file)
@@ -268,7 +268,7 @@ async def add_attachment(opp_id: uuid.UUID, ctx: OrgCtx, db: DB, file: UploadFil
 
 
 @router.delete("/organizations/{org_id}/opportunities/{opp_id}/attachments/{att_id}")
-def remove_attachment(opp_id: uuid.UUID, att_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def remove_attachment(opp_id: uuid.UUID, att_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_opportunities")
     o = _org_opp(db, ctx, opp_id)
     a = db.get(OpportunityAttachment, att_id)
@@ -280,20 +280,20 @@ def remove_attachment(opp_id: uuid.UUID, att_id: uuid.UUID, ctx: OrgCtx, db: DB)
 
 
 @router.post("/organizations/{org_id}/opportunity-tools/extract-skills")
-def ai_extract(data: ExtractIn, ctx: OrgCtx, db: DB):
+def ai_extract(data: ExtractIn, ctx: VerifiedOrgCtx, db: DB):
     """AI vacancy analysis: suggestions only; the provider must confirm before they are saved."""
     return extract_vacancy(data.title, data.description, data.requirements, get_index(db))
 
 
 @router.post("/organizations/{org_id}/opportunity-tools/assistant")
-def ai_assistant(data: AssistIn, ctx: OrgCtx):
+def ai_assistant(data: AssistIn, ctx: VerifiedOrgCtx):
     return {"suggestions": opportunity_suggestions(data.title, data.description, data.responsibilities, data.requirements,
                                                     data.required_count),
             "note": "Suggestions only. Nothing is saved until you edit and save the opportunity yourself."}
 
 
 @router.get("/organizations/{org_id}/opportunities/{opp_id}/statistics")
-def opp_stats(opp_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def opp_stats(opp_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     o = _org_opp(db, ctx, opp_id)
     by_status = dict(db.execute(select(Application.status, func.count()).where(Application.opportunity_id == o.id)
                                 .group_by(Application.status)).all())

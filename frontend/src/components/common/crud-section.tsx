@@ -54,6 +54,11 @@ export function checkForm(fields: FieldDef[], v: Record<string, unknown>): Error
     if (f.required && blank) out[f.name] = `${f.label} is required.`;
     else if (f.type === "number" && !blank && !Number.isFinite(Number(x)))
       out[f.name] = /year$/i.test(f.name) ? `${f.label} must be a year, like 2022.` : `${f.label} must be a number.`;
+    else if (f.type === "number" && !blank && Number.isFinite(Number(x))) {
+      const n = Number(x);
+      if (/year$/i.test(f.name)) { if (n < 1900 || n > 2100) out[f.name] = `${f.label} must be a valid year.`; }
+      else if (n < 0) out[f.name] = `${f.label} cannot be negative.`;
+    }
   }
   return out;
 }
@@ -89,7 +94,10 @@ export function CrudForm({ fields, value, onChange, errors = {} }: { fields: Fie
               {f.options?.map((o) => <option key={o} value={o}>{human(o)}</option>)}
             </Select>); break;
           case "checkbox": return <div key={f.name} className={f.full ? "sm:col-span-2" : "flex items-end"}><Checkbox id={id} label={f.label} checked={Boolean(v)} onChange={(e) => set(f.name, e.target.checked)} />{errors[f.name] && <p className="mt-1 text-xs text-red-600" role="alert">{errors[f.name]}</p>}</div>;
-          default: control = <Input {...common} type={f.type === "list" ? "text" : f.type || "text"} value={String(v ?? "")} onChange={(e) => set(f.name, e.target.value)} />;
+          default: {
+            const isYear = f.type === "number" && /year$/i.test(f.name);
+            control = <Input {...common} type={f.type === "list" ? "text" : f.type || "text"} min={f.type === "number" ? (isYear ? 1900 : 0) : undefined} step={f.type === "number" ? (isYear ? 1 : "any") : undefined} value={String(v ?? "")} onChange={(e) => set(f.name, e.target.value)} />;
+          }
         }
         return <Field key={f.name} label={f.label} htmlFor={id} required={f.required} error={errors[f.name]} hint={f.hint ?? (f.type === "list" ? "Comma separated" : undefined)} className={f.full || f.type === "textarea" ? "sm:col-span-2" : ""}>{control}</Field>;
       })}

@@ -84,7 +84,7 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
           {t("title", "Title", { required: true, minLength: 3 }, true)}
           {sel("opportunity_type", "Type", OPPORTUNITY_TYPES)}
           <Field label="Category" htmlFor="category_id"><Select id="category_id" value={String(v.category_id)} onChange={(e) => set("category_id", e.target.value)}><option value="">—</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
-          {t("vacancies", "Vacancies", { type: "number", min: 1 })}
+          {t("vacancies", "Vacancies", { type: "number", min: 1, step: 1 })}
         </div>
         <Field label="Short description" htmlFor="short_description" required hint="10–500 characters, shown on cards"><Input id="short_description" value={String(v.short_description)} onChange={(e) => set("short_description", e.target.value)} maxLength={500} /></Field>
         <Field label="Full description" htmlFor="description" required hint="At least 30 characters"><Textarea id="description" rows={6} value={String(v.description)} onChange={(e) => set("description", e.target.value)} /></Field>
@@ -132,13 +132,13 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
 
       <Card><CardHeader title="Compensation, location and schedule" /><CardBody className="grid gap-4 sm:grid-cols-3">
         {sel("compensation", "Compensation", COMPENSATIONS)}
-        {v.compensation !== "unpaid" && <>{t("compensation_min", "Minimum", { type: "number", min: 0 })}{t("compensation_max", "Maximum", { type: "number", min: 0 })}{t("currency", "Currency", { maxLength: 3 })}{sel("pay_frequency", "Pay frequency", PAY_FREQUENCIES, true)}</>}
+        {v.compensation !== "unpaid" && <>{t("compensation_min", "Minimum", { type: "number", min: 0, step: "any" })}{t("compensation_max", "Maximum", { type: "number", min: 0, step: "any" })}{t("currency", "Currency", { maxLength: 3 })}{sel("pay_frequency", "Pay frequency", PAY_FREQUENCIES, true)}</>}
         {sel("work_arrangement", "Work arrangement", WORK_ARRANGEMENTS)}
         {t("location", "Location label")}{t("city", "City")}
         <Field label="Country" htmlFor="country">
           <CountrySelect id="country" includeEmpty value={String(v.country ?? "")} onChange={(e) => set("country", e.target.value)} />
         </Field>
-        {t("duration", "Duration", { placeholder: "6 months" })}{t("duration_months", "Duration (months)", { type: "number", min: 0 })}{t("working_hours", "Working hours")}
+        {t("duration", "Duration", { placeholder: "6 months" })}{t("duration_months", "Duration (months)", { type: "number", min: 0, step: 1 })}{t("working_hours", "Working hours")}
         {t("start_date", "Start date", { type: "date" })}{t("application_deadline", "Application deadline", { type: "datetime-local" })}
       </CardBody></Card>
 

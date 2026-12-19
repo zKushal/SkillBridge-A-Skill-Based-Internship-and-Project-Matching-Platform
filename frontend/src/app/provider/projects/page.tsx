@@ -9,7 +9,7 @@ import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from "@/components
 import { WithOrg } from "@/components/common/org-guard";
 import { ProjectCard, ProjectForm, type Project } from "@/components/projects/project-components";
 
-export default function Page() { return <WithOrg>{(orgId, _role, verified) => <Inner orgId={orgId} verified={verified} />}</WithOrg>; }
+export default function Page() { return <WithOrg requireVerified>{(orgId, _role, verified) => <Inner orgId={orgId} verified={verified} />}</WithOrg>; }
 
 function Inner({ orgId, verified }: { orgId: string; verified: boolean }) {
   const router = useRouter();

@@ -254,8 +254,17 @@ def organizations(admin: OrgAdmin, db: DB, page: PageParams, status: OrgVerifica
 
 @router.get("/verification-requests")
 def verification_queue(admin: OrgAdmin, db: DB, status: str = Query("under_review")):
-    rows = db.execute(select(OrganizationVerification, Organization).join(Organization, Organization.id == OrganizationVerification.organization_id)
-                      .where(OrganizationVerification.status == status).order_by(OrganizationVerification.submitted_at)).all()
+    if status == "pending":
+        stmt = (select(OrganizationVerification, Organization)
+                .join(Organization, Organization.id == OrganizationVerification.organization_id)
+                .where(OrganizationVerification.status.in_(["under_review", "corrections_requested"]))
+                .order_by(OrganizationVerification.submitted_at))
+    else:
+        stmt = (select(OrganizationVerification, Organization)
+                .join(Organization, Organization.id == OrganizationVerification.organization_id)
+                .where(OrganizationVerification.status == status)
+                .order_by(OrganizationVerification.submitted_at))
+    rows = db.execute(stmt).all()
     return [{"id": v.id, "organization_id": o.id, "organization": o.name, "org_type": o.org_type.value, "country": o.country,
              "submitted_at": v.submitted_at, "status": v.status, "submission_note": v.submission_note,
              "documents": _count(db, OrganizationDocument, OrganizationDocument.organization_id == o.id,

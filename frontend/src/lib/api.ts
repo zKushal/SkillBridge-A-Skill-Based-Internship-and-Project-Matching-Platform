@@ -58,9 +58,11 @@ async function request<T>(method: string, path: string, opts: Opts = {}): Promis
     if (csrf) headers["X-CSRF-Token"] = csrf;
   }
   let res: Response;
+  const timeout = AbortSignal.timeout(15000);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
   try {
     res = await fetch(`${API_BASE}${path}${qs(opts.query)}`, {
-      method, headers, body, credentials: "same-origin", signal: opts.signal, cache: "no-store",
+      method, headers, body, credentials: "same-origin", signal, cache: "no-store",
     });
   } catch {
     throw new ApiError(0, "network_error", "Cannot reach the SkillBridge server. Check your connection and try again.");

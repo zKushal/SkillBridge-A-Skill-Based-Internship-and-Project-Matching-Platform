@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import DB, OrgCtx, PageParams, StudentUser
+from app.api.deps import DB, OrgCtx, PageParams, StudentUser, VerifiedOrgCtx
 from app.core.errors import AppError, BadRequest, NotFound
 from app.matching.service import compute_for
 from app.models import (
@@ -252,7 +252,7 @@ def _provider_row(a: Application, student: User, match: MatchingResult | None) -
 
 
 @router.get("/organizations/{org_id}/applications")
-def org_applications(ctx: OrgCtx, db: DB, page: PageParams, opportunity_id: uuid.UUID | None = None,
+def org_applications(ctx: VerifiedOrgCtx, db: DB, page: PageParams, opportunity_id: uuid.UUID | None = None,
                      status: list[AS] = Query(default_factory=list), q: str | None = Query(None, max_length=100),
                      skill: str | None = None, min_score: float | None = Query(None, ge=0, le=100),
                      sort: str = Query("newest", pattern="^(newest|oldest|score)$")):
@@ -283,7 +283,7 @@ def org_applications(ctx: OrgCtx, db: DB, page: PageParams, opportunity_id: uuid
 
 
 @router.get("/organizations/{org_id}/applications/export")
-def export_applications(ctx: OrgCtx, db: DB, opportunity_id: uuid.UUID | None = None):
+def export_applications(ctx: VerifiedOrgCtx, db: DB, opportunity_id: uuid.UUID | None = None):
     """CSV summary of applications to this organization only. Contact details are excluded."""
     ctx.require("export_applications")
     stmt = (select(Application, User, MatchingResult).join(User, User.id == Application.student_id)
@@ -307,7 +307,7 @@ def export_applications(ctx: OrgCtx, db: DB, opportunity_id: uuid.UUID | None = 
 
 
 @router.get("/organizations/{org_id}/applications/{app_id}")
-def org_application(app_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def org_application(app_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("view")
     a = _org_app(db, ctx, app_id)
     if a.status == AS.SUBMITTED and ctx.role.value != "read_only":
@@ -363,7 +363,7 @@ def _match_dict(m: MatchingResult | None) -> dict | None:
 
 
 @router.post("/application-status/{org_id}/{app_id}")
-def change_status(app_id: uuid.UUID, data: StatusIn, ctx: OrgCtx, db: DB):
+def change_status(app_id: uuid.UUID, data: StatusIn, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_applications")
     a = _org_app(db, ctx, app_id)
     if data.status == AS.WITHDRAWN:
@@ -388,7 +388,7 @@ def change_status(app_id: uuid.UUID, data: StatusIn, ctx: OrgCtx, db: DB):
 
 
 @router.post("/organizations/{org_id}/applications/{app_id}/notes", status_code=201)
-def add_note(app_id: uuid.UUID, data: NoteIn, ctx: OrgCtx, db: DB):
+def add_note(app_id: uuid.UUID, data: NoteIn, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_applications")
     a = _org_app(db, ctx, app_id)
     n = RecruiterNote(application_id=a.id, organization_id=ctx.org.id, author_id=ctx.user.id, note=data.note)
@@ -398,7 +398,7 @@ def add_note(app_id: uuid.UUID, data: NoteIn, ctx: OrgCtx, db: DB):
 
 
 @router.delete("/organizations/{org_id}/applications/{app_id}/notes/{note_id}", response_model=Message)
-def delete_note(app_id: uuid.UUID, note_id: uuid.UUID, ctx: OrgCtx, db: DB):
+def delete_note(app_id: uuid.UUID, note_id: uuid.UUID, ctx: VerifiedOrgCtx, db: DB):
     ctx.require("manage_applications")
     n = db.get(RecruiterNote, note_id)
     if not n or n.application_id != app_id or n.organization_id != ctx.org.id:

@@ -13,7 +13,7 @@ import { WithOrg } from "@/components/common/org-guard";
 type Row = Opportunity & { application_count: number; view_count: number; updated_at: string };
 
 export default function OppList() {
-  return <div><PageHeader title="Opportunities" actions={<Button asChild><Link href="/provider/opportunities/new">New opportunity</Link></Button>} /><WithOrg>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
+  return <div><PageHeader title="Opportunities" actions={<Button asChild><Link href="/provider/opportunities/new">New opportunity</Link></Button>} /><WithOrg requireVerified>{(orgId) => <Inner orgId={orgId} />}</WithOrg></div>;
 }
 
 function Inner({ orgId }: { orgId: string }) {

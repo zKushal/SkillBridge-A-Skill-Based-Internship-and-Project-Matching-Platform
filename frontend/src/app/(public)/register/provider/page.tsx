@@ -112,6 +112,7 @@ export default function RegisterProvider() {
         setWait(Number((e.details as { retry_after?: number } | undefined)?.retry_after) || 60);
         return;
       }
+      if (e instanceof ApiError && e.code === "email_taken") { setFieldError("email" as any, { message: e.message }); return; }
       setError(applyServerErrors(e, setFieldError, KEYS));
     }
   };
@@ -184,7 +185,6 @@ export default function RegisterProvider() {
   return (
     <AuthCard wide title="Register your organization" subtitle="After you verify your email, an administrator reviews your documents before you can publish opportunities.">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8" noValidate>
-        {error && <Alert tone="red">{error}</Alert>}
         <section className="space-y-4">
           <h2 className="font-semibold">Your account</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -257,19 +257,20 @@ export default function RegisterProvider() {
         <section className="space-y-4">
           <h2 className="font-semibold">Documents</h2>
           <p className="text-sm text-slate-500">Documents are stored privately and are visible only to your organization and administrators.</p>
-          <Field label="Registration certificate (PDF, JPG or PNG, max 10 MB)" htmlFor="cert" required error={fileErr.cert || undefined}>
-            <Input id="cert" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setCert(e.target.files?.[0])} />
+          <Field label="Registration certificate (PDF, JPG, PNG, or WEBP, max 10 MB)" htmlFor="cert" required error={fileErr.cert || undefined}>
+            <Input id="cert" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setCert(e.target.files?.[0])} />
           </Field>
-          <Field label="Logo (JPG or PNG, max 5 MB)" htmlFor="logo" error={fileErr.logo || undefined}>
-            <Input id="logo" type="file" accept=".jpg,.jpeg,.png" onChange={(e) => setLogo(e.target.files?.[0])} />
+          <Field label="Logo (JPG, PNG, or WEBP, max 5 MB)" htmlFor="logo" error={fileErr.logo || undefined}>
+            <Input id="logo" type="file" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => setLogo(e.target.files?.[0])} />
           </Field>
           <Field label="Supporting documents (optional, up to 5)" htmlFor="docs" error={fileErr.docs || undefined}>
-            <Input id="docs" type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setDocs(Array.from(e.target.files || []))} />
+            <Input id="docs" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setDocs(Array.from(e.target.files || []))} />
           </Field>
         </section>
         <Field error={errors.accept_terms?.message}>
           <Checkbox {...register("accept_terms")} label={<>I accept the <Link href="/terms" target="_blank" className="text-brand-700 underline">terms of use</Link> and <Link href="/privacy" target="_blank" className="text-brand-700 underline">privacy policy</Link>, and confirm I am authorised to register this organization.</>} />
         </Field>
+        {error && <Alert tone="red">{error}</Alert>}
         <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Register organization</Button>
         <p className="text-center text-sm text-slate-500">Already registered? <Link href="/login?as=provider" className="text-brand-700 hover:underline">Log in</Link></p>
       </form>

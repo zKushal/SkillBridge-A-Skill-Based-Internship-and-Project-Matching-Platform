@@ -135,6 +135,20 @@ async def upload_logo(ctx: OrgCtx, db: DB, file: UploadFile = File(...), kind: s
     return ctx.org
 
 
+@router.delete("/organizations/{org_id}/logo", response_model=OrgPrivate)
+def remove_logo(ctx: OrgCtx, db: DB, kind: str = "logo"):
+    ctx.require("edit_profile")
+    if ctx.org.verification_status == S.UNDER_REVIEW:
+        raise BadRequest("Logo cannot be changed while the organization is under review", "under_review_locked")
+    if kind == "cover":
+        ctx.org.cover_file_id = None
+    else:
+        ctx.org.logo_file_id = None
+    audit(db, ctx.user.id, "organization.image_removed", "organization", ctx.org.id, {"kind": kind})
+    db.commit()
+    return ctx.org
+
+
 # ------------------------------------------------------------------ documents (private)
 @router.get("/organizations/{org_id}/documents", response_model=list[DocumentOut])
 def list_docs(ctx: OrgCtx, db: DB):
@@ -220,6 +234,7 @@ def list_members(ctx: OrgCtx, db: DB):
 @router.get("/organization-members/{org_id}/invites", response_model=list[InviteOut])
 def list_invites(ctx: OrgCtx, db: DB):
     ctx.require("manage_members")
+    ctx.require_verified()
     return db.scalars(select(OrganizationInvite).where(OrganizationInvite.organization_id == ctx.org.id)
                       .order_by(OrganizationInvite.created_at.desc())).all()
 
@@ -227,6 +242,7 @@ def list_invites(ctx: OrgCtx, db: DB):
 @router.post("/organization-members/{org_id}/invites", response_model=InviteOut, status_code=201)
 def invite(data: InviteIn, ctx: OrgCtx, db: DB):
     ctx.require("manage_members")
+    ctx.require_verified()
     email = data.email.lower()
     existing_user = db.scalar(select(User).where(User.email == email))
     if existing_user and get_membership(db, existing_user.id, ctx.org.id):
@@ -251,6 +267,7 @@ def invite(data: InviteIn, ctx: OrgCtx, db: DB):
 @router.delete("/organization-members/{org_id}/invites/{invite_id}", response_model=Message)
 def revoke_invite(invite_id: uuid.UUID, ctx: OrgCtx, db: DB):
     ctx.require("manage_members")
+    ctx.require_verified()
     inv = db.get(OrganizationInvite, invite_id)
     if not inv or inv.organization_id != ctx.org.id:
         raise NotFound("Invitation")
@@ -316,6 +333,7 @@ def register_from_invite(data: InviteRegisterIn, request: Request, response: Res
 @router.patch("/organization-members/{org_id}/{member_id}", response_model=Message)
 def change_role(member_id: uuid.UUID, data: MemberRoleIn, ctx: OrgCtx, db: DB):
     ctx.require("manage_members")
+    ctx.require_verified()
     m = db.get(OrganizationMember, member_id)
     if not m or m.organization_id != ctx.org.id or not m.is_active:
         raise NotFound("Member")
@@ -339,6 +357,7 @@ def remove_member(member_id: uuid.UUID, ctx: OrgCtx, db: DB):
         raise NotFound("Member")
     if m.user_id != ctx.user.id:
         ctx.require("manage_members")
+        ctx.require_verified()
     if m.role == OrgMemberRole.OWNER:
         owners = db.scalar(select(func.count()).select_from(OrganizationMember).where(
             OrganizationMember.organization_id == ctx.org.id, OrganizationMember.role == OrgMemberRole.OWNER,

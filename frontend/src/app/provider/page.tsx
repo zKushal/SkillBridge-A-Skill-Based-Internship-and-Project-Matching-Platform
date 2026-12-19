@@ -21,7 +21,7 @@ export default function ProviderDashboard() {
           You can prepare drafts now. Publishing opportunities requires administrator verification. <Link href="/provider/verification" className="underline">Check verification</Link>
         </Alert>
       )}
-      <WithOrg>{(orgId) => <Overview orgId={orgId} />}</WithOrg>
+      <WithOrg requireVerified>{(orgId) => <Overview orgId={orgId} />}</WithOrg>
     </div>
   );
 }
