@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { toast } from "sonner";
 
 import { api, fileUrl } from "@/lib/api";
 
@@ -234,13 +236,18 @@ const expFields: FieldDef[] = [
 
   { name: "is_current", label: "I currently work here", type: "checkbox" }, { name: "skills", label: "Skills used", type: "list", from: skillNames, full: true },
 
-  { name: "description", label: "Description", type: "textarea" },
+  { name: "description", label: "Description", type: "textarea", hint: "Skills you mention here (for example React, SQL or Figma) are added to My skills automatically." },
 
 ];
 
 function Experience() {
-
-  return <CrudSection title="Experience" listUrl="/experience" itemUrl={(id) => `/experience/${id}`} queryKey={["experience"]} fields={expFields} emptyText="No experience added yet"
+  const qc = useQueryClient();
+  const onSaved = (saved: Record<string, unknown>) => {
+    const added = (saved.added_skills as { name: string }[] | undefined) || [];
+    if (added.length) toast.success(`Added to your skills: ${added.map((s) => s.name).join(", ")}`);
+    ["my-skills", "recommendations", "student-analytics"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  };
+  return <CrudSection title="Experience" description="Skills found in your experience are added to My skills. You can remove any of them there." onSaved={onSaved} listUrl="/experience" itemUrl={(id) => `/experience/${id}`} queryKey={["experience"]} fields={expFields} emptyText="No experience added yet"
 
     render={(i) => (<><p className="font-medium">{String(i.position)} · {String(i.organization)}</p><p className="text-sm text-slate-500">{label(String(i.employment_type))} · {fmtDate(String(i.start_date))} – {i.is_current ? "present" : fmtDate(i.end_date as string)}</p>
 

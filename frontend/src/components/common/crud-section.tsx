@@ -105,11 +105,12 @@ export function CrudForm({ fields, value, onChange, errors = {} }: { fields: Fie
   );
 }
 
-export function CrudSection({ title, description, listUrl, itemUrl, createUrl, queryKey, fields, render, emptyText, extraActions, canCreate = true, fileUpload }: {
+export function CrudSection({ title, description, listUrl, itemUrl, createUrl, queryKey, fields, render, emptyText, extraActions, canCreate = true, fileUpload, onSaved }: {
   title: string; description?: string; listUrl: string; itemUrl: (id: string) => string; createUrl?: string; queryKey: unknown[];
   fields: FieldDef[]; render: (item: Item) => React.ReactNode; emptyText: string;
   extraActions?: (item: Item) => React.ReactNode; canCreate?: boolean;
   fileUpload?: { url: (id: string) => string; accept?: string; label?: string };
+  onSaved?: (saved: Item) => void;
 }) {
   const qc = useQueryClient();
   const [file, setFile] = React.useState<File | null>(null);
@@ -131,7 +132,7 @@ export function CrudSection({ title, description, listUrl, itemUrl, createUrl, q
       }
       return saved;
     },
-    onSuccess: () => { toast.success("Saved"); setFile(null); setEditing(null); invalidate(); },
+    onSuccess: (saved) => { toast.success("Saved"); setFile(null); setEditing(null); invalidate(); if (saved) onSaved?.(saved); },
     onError: (e) => {
       const { byField, general } = serverErrors(fields, e);
       setFieldErrs(byField);

@@ -169,6 +169,7 @@ class ExperienceOut(ORM):
     is_current: bool
     location: str | None
     skills: list[SkillRef] = []
+    added_skills: list[SkillRef] = []  # skills added to the student's profile by this save
 
 
 class UserSkillIn(BaseModel):
