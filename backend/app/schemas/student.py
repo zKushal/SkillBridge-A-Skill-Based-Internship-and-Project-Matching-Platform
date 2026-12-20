@@ -101,7 +101,9 @@ class EducationIn(BaseModel):
     level: EducationLevel
     faculty: str | None = Field(default=None, max_length=150)
     major: str | None = Field(default=None, max_length=150)
-    start_year: int = Field(ge=1950, le=2100)
+    start_date: date | None = None
+    end_date: date | None = None
+    start_year: int | None = Field(default=None, ge=1950, le=2100)
     end_year: int | None = Field(default=None, ge=1950, le=2100)
     is_current: bool = False
     grade: str | None = Field(default=None, max_length=40)
@@ -109,10 +111,25 @@ class EducationIn(BaseModel):
 
     @model_validator(mode="after")
     def _years(self):
-        if self.end_year and self.end_year < self.start_year:
+        if self.start_date and self.start_date > date.today():
+            raise ValueError("Start date cannot be in the future")
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValueError("End date must be after start date")
+        if self.end_year and self.start_year and self.end_year < self.start_year:
             raise ValueError("End year must be after start year")
         if self.is_current:
+            self.end_date = None
             self.end_year = None
+        if not self.start_date and self.start_year:
+            self.start_date = date(self.start_year, 1, 1)
+        if not self.end_date and self.end_year:
+            self.end_date = date(self.end_year, 1, 1)
+        if self.start_date and not self.start_year:
+            self.start_year = self.start_date.year
+        if self.end_date and not self.end_year:
+            self.end_year = self.end_date.year
+        if not self.start_date and not self.start_year:
+            raise ValueError("Start date is required")
         return self
 
 
@@ -123,7 +140,9 @@ class EducationOut(ORM):
     level: str
     faculty: str | None
     major: str | None
-    start_year: int
+    start_date: date | None
+    end_date: date | None
+    start_year: int | None
     end_year: int | None
     is_current: bool
     grade: str | None
@@ -148,6 +167,8 @@ class ExperienceIn(BaseModel):
             raise ValueError("End date must be after start date")
         if self.start_date > date.today():
             raise ValueError("Start date cannot be in the future")
+        if self.end_date and self.end_date > date.today():
+            raise ValueError("End date cannot be in the future")
         if self.is_current:
             self.end_date = None
         return self
@@ -229,7 +250,6 @@ class CertificationIn(BaseModel):
     name: str = Field(min_length=2, max_length=200)
     issuer: str | None = Field(default=None, max_length=200)
     issue_date: date | None = None
-    expiry_date: date | None = None
     credential_url: HttpUrl | None = None
     kind: str = Field(default="certification", pattern="^(certification|training|academic)$")
     skills: list[str] = Field(default_factory=list, max_length=20)
@@ -240,7 +260,6 @@ class CertificationOut(ORM):
     name: str
     issuer: str | None
     issue_date: date | None
-    expiry_date: date | None
     credential_url: str | None
     kind: str
     skills: list[SkillRef] = []

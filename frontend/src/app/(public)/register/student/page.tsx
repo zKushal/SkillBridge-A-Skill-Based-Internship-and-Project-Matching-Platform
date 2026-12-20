@@ -56,8 +56,8 @@ export default function RegisterStudent() {
   }, [wait]);
 
   const sendCode = async (email: string) => {
-    const r = await api.post<{ message: string }>("/auth/register/student/send-otp", { email });
-    setInfo(r.message);
+    await api.post("/auth/register/student/send-otp", { email });
+    setInfo(null);
     setWait(RESEND_SECONDS);
   };
   const onSubmit = async (v: F) => {
@@ -120,7 +120,7 @@ export default function RegisterStudent() {
           </Field>
           <Button type="submit" className="w-full" loading={busy}>Verify and create account</Button>
           <div className="flex items-center justify-between text-sm">
-            <Button type="button" variant="link" onClick={() => { setPending(null); setInfo(null); }}>Change details</Button>
+            <p className="text-slate-500">Code sent to this email. Use Resend if needed.</p>
             <Button type="button" variant="link" disabled={wait > 0} onClick={resend}>
               {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
             </Button>

@@ -21,6 +21,7 @@ from app.models import (
     Report,
     User,
 )
+from app.models.enums import OrgVerificationStatus
 from app.permissions.org import org_can
 from app.services.notifications import notify
 from app.services.profile_view import can_org_view

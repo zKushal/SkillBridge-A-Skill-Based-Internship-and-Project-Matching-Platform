@@ -40,9 +40,10 @@ export function AppShell({ role, nav, children, notificationsHref, headerSlot }:
     onSuccess: () => toast.success("Verification email sent. Check your inbox."),
   });
 
-  if (isLoading) return <Spinner label="Loading your workspace…" className="min-h-screen" />;
+    if (isLoading) return <Spinner label="Loading your workspace..." className="min-h-screen" />;
   if (isError) return <div className="flex min-h-screen items-center justify-center p-6"><div className="space-y-3 text-center"><p className="text-sm text-slate-600">Could not load your workspace.</p><Button onClick={() => refetch()}>Try again</Button></div></div>;
-  if (!me || !me.roles.includes(role)) return <Spinner label="Redirecting…" className="min-h-screen" />;
+  if (!me) return <div className="flex min-h-screen items-center justify-center p-6"><div className="space-y-3 text-center"><p className="text-sm text-slate-600">Your session could not be confirmed.</p><Button asChild><Link href={`/login?next=${encodeURIComponent(path)}`}>Go to login</Link></Button></div></div>;
+  if (!me.roles.includes(role)) return <div className="flex min-h-screen items-center justify-center p-6"><div className="space-y-3 text-center"><p className="text-sm text-slate-600">Redirecting...</p><Button asChild><Link href={homeFor(me)}>Go to dashboard</Link></Button></div></div>;
 
   const isActive = (href: string) => path === href || (href !== `/${role}` && path.startsWith(href + "/")) || (href !== `/${role}` && path === href);
 

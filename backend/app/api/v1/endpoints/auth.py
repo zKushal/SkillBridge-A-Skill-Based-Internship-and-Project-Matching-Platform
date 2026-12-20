@@ -136,6 +136,8 @@ async def register_provider(
 def login(data: LoginIn, request: Request, response: Response, db: DB):
     _limit(request, "login", settings.RATE_LIMIT_LOGIN_PER_15MIN, 900, svc.normalize_email(data.email))
     user = svc.authenticate(db, data.email, data.password, request)
+    if data.expected_role and data.expected_role not in user.role_names:
+        raise AppError(401, "invalid_credentials", "Invalid credentials")
     svc.start_session(db, user, request, response)
     db.commit()
     return build_me(db, user)

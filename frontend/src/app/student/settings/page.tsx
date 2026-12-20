@@ -67,9 +67,9 @@ function PreferencesCard() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Preferred locations" hint="Comma separated"><Input value={locs} onChange={(e) => setLocs(e.target.value)} /></Field>
         <Field label="Preferred domains" hint="Comma separated"><Input value={domains} onChange={(e) => setDomains(e.target.value)} /></Field>
-        <Field label="Expected minimum pay"><Input type="number" min={0} step="any" value={v.expected_min_compensation ?? ""} onChange={(e) => setV({ ...v, expected_min_compensation: e.target.value ? Math.max(0, Number(e.target.value)) : null })} /></Field>
+        <Field label="Expected minimum pay"><Input type="number" min={0} step="any" value={v.expected_min_compensation ?? ""} onChange={(e) => { const nv=e.target.value; if(nv!=="" && Number(nv)<0) return; setV({ ...v, expected_min_compensation: nv ? Number(nv) : null }); }} onKeyDown={(e)=>{ if(["-","e","E","+"].includes(e.key)) e.preventDefault(); }} /></Field>
         <Field label="Currency"><Input maxLength={3} value={v.currency ?? ""} onChange={(e) => setV({ ...v, currency: e.target.value.toUpperCase() })} placeholder="NPR" /></Field>
-        <Field label="Available from"><Input type="date" value={v.available_from ?? ""} onChange={(e) => setV({ ...v, available_from: e.target.value })} /></Field>
+        <Field label="Available from"><Input type="date" min={new Date().toISOString().slice(0,10)} value={v.available_from ?? ""} onChange={(e) => setV({ ...v, available_from: e.target.value })} /></Field>
       </div>
       <Checkbox checked={v.willing_to_relocate} onChange={(e) => setV({ ...v, willing_to_relocate: e.target.checked })} label="I am willing to relocate" />
       <Field label="Career objective"><Textarea rows={2} value={v.career_objective ?? ""} onChange={(e) => setV({ ...v, career_objective: e.target.value })} /></Field>

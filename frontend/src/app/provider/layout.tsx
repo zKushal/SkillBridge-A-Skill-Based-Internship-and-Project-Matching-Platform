@@ -14,7 +14,6 @@ const nav: NavItem[] = [
   { href: "/provider/applications", label: "Applications", icon: Users },
   { href: "/provider/candidates", label: "Candidate search", icon: UserSearch },
   { href: "/provider/interviews", label: "Interviews", icon: CalendarDays },
-  { href: "/provider/projects", label: "Projects", icon: FolderKanban },
   { href: "/provider/messages", label: "Messages", icon: MessageSquare },
   { href: "/provider/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/provider/members", label: "Team members", icon: UserCog },

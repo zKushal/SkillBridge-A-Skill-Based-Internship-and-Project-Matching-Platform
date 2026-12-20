@@ -36,7 +36,7 @@ const schema = z.object({
   registration_number: z.string().max(100).optional(),
   pan_vat_number: z.string().max(100).optional(),
   website: optionalUrl,
-  established_date: z.string().optional(),
+  established_date: z.string().optional().refine((v) => !v || v <= new Date().toISOString().slice(0, 10), "Established date cannot be in the future"),
   industry: z.string().max(120).optional(),
   description: z.string().min(20, "Describe the organization in at least 20 characters"),
   official_email: z.string().email("Enter a valid email").or(z.literal("")).optional(),
@@ -86,8 +86,8 @@ export default function RegisterProvider() {
   }, [wait]);
 
   const sendCode = async (email: string) => {
-    const r = await api.post<{ message: string }>("/auth/register/provider/send-otp", { email });
-    setOtpInfo(r.message);
+    await api.post("/auth/register/provider/send-otp", { email });
+    setOtpInfo(null);
     setWait(60);
   };
 
@@ -135,7 +135,13 @@ export default function RegisterProvider() {
       qc.setQueryData(["me"], me);
       router.push("/provider/verification?welcome=1");
     } catch (e) {
-      setOtpError(errorText(e));
+      if (e instanceof ApiError && e.fieldErrors.some((f) => f.field.split(".").pop() !== "otp")) {
+        setPending(null);
+        if (e.code === "email_taken") { setFieldError("email" as any, { message: e.message }); return; }
+        setError(applyServerErrors(e, setFieldError, KEYS));
+      } else {
+        setOtpError(errorText(e));
+      }
     } finally {
       setOtpBusy(false);
     }
@@ -171,7 +177,7 @@ export default function RegisterProvider() {
           </Field>
           <Button type="submit" className="w-full" loading={otpBusy}>Verify and create organization account</Button>
           <div className="flex items-center justify-between text-sm">
-            <Button type="button" variant="link" onClick={() => setPending(null)}>Change details</Button>
+            <p className="text-slate-500">Code sent to this email. Use Resend if needed.</p>
             <Button type="button" variant="link" disabled={wait > 0} onClick={resend}>
               {wait > 0 ? `Resend code in ${wait}s` : "Resend code"}
             </Button>
@@ -221,7 +227,7 @@ export default function RegisterProvider() {
             {f("registration_number", "Registration number")}
             {f("pan_vat_number", "PAN / VAT number")}
             {f("website", "Website", { type: "url", placeholder: "https://" })}
-            {f("established_date", "Established date", { type: "date" })}
+            {f("established_date", "Established date", { type: "date", max: new Date().toISOString().slice(0, 10) })}
             {f("industry", "Industry")}
             {f("official_email", "Official email", { type: "email" })}
             <Field label="Official phone" htmlFor="official_phone" error={errors.official_phone?.message}>

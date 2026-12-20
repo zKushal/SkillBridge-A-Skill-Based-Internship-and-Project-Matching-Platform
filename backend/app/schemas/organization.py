@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator
 
 from app.models.enums import OrgMemberRole, OrgType
 from app.schemas.common import ORM
@@ -25,6 +25,13 @@ class OrgUpdate(BaseModel):
     postal_code: str | None = Field(default=None, max_length=20)
     company_size: str | None = Field(default=None, pattern="^(1-10|11-50|51-200|201-500|501-1000|1000\\+)$")
     social_links: dict[str, HttpUrl] | None = None
+
+    @field_validator("established_date")
+    @classmethod
+    def _past(cls, v: date | None) -> date | None:
+        if v and v > date.today():
+            raise ValueError("Established date cannot be in the future")
+        return v
 
 
 class OrgPublic(ORM):

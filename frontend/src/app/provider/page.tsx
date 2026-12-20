@@ -33,20 +33,19 @@ function Overview({ orgId }: { orgId: string }) {
   const d = r.data!;
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard label="Published" value={`${d.opportunities.published}/${d.opportunities.total}`} hint="opportunities" />
-        <StatCard label="Views" value={d.views} />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Opportunities" value={`${d.opportunities.total}`} />
         <StatCard label="Applications" value={d.applications} />
         <StatCard label="Shortlisted" value={d.shortlisted} />
         <StatCard label="Strong matches" value={d.matching.strong} hint={d.matching.average != null ? `avg score ${d.matching.average}%` : undefined} />
       </div>
       <Card><CardHeader title="Last 30 days" /><CardBody className="h-64">
         <ResponsiveContainer><AreaChart data={d.timeseries}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" fontSize={11} tickFormatter={(x) => x.slice(5)} /><YAxis allowDecimals={false} fontSize={11} /><Tooltip />
-          <Area type="monotone" dataKey="views" stroke="#59a1ff" fill="#d9eaff" /><Area type="monotone" dataKey="applications" stroke="#1d5ef1" fill="#bcdaff" /></AreaChart></ResponsiveContainer>
+          <Area type="monotone" dataKey="applications" stroke="#1d5ef1" fill="#bcdaff" /></AreaChart></ResponsiveContainer>
       </CardBody></Card>
       <Card><CardHeader title="Listings" /><CardBody>
-        {d.listing_performance.length ? <Table><thead><tr><Th>Title</Th><Th>Status</Th><Th>Views</Th><Th>Applications</Th></tr></thead><tbody>{d.listing_performance.map((o) => (
-          <tr key={o.id}><Td><Link className="text-brand-700 hover:underline" href={`/provider/opportunities/${o.id}`}>{o.title}</Link></Td><Td><StatusBadge status={o.status} /></Td><Td>{o.views}</Td><Td>{o.applications}</Td></tr>))}</tbody></Table>
+        {d.listing_performance.length ? <Table><thead><tr><Th>Title</Th><Th>Status</Th><Th>Applications</Th></tr></thead><tbody>{d.listing_performance.map((o) => (
+          <tr key={o.id}><Td><Link className="text-brand-700 hover:underline" href={`/provider/opportunities/${o.id}`}>{o.title}</Link></Td><Td><StatusBadge status={o.status} /></Td><Td>{o.applications}</Td></tr>))}</tbody></Table>
           : <EmptyState title="No opportunities yet" action={<Button asChild size="sm"><Link href="/provider/opportunities/new">Create one</Link></Button>} />}
       </CardBody></Card>
     </>

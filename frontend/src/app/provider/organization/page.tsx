@@ -47,7 +47,8 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState error={q.error} />;
   const o = q.data!;
-  const t = (k: string, l: string, p: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={l} htmlFor={k}><Input id={k} disabled={!canEdit} value={v[k] ?? ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} {...p} /></Field>;
+  const val = (k: string) => (v[k] ?? (q.data?.[k] as string) ?? "");
+  const t = (k: string, l: string, p: React.InputHTMLAttributes<HTMLInputElement> = {}) => <Field label={l} htmlFor={k}><Input id={k} disabled={!canEdit} value={val(k)} onChange={(e) => setV({ ...v, [k]: e.target.value })} {...p} /></Field>;
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       <Card><CardHeader title="Details" description={o.verification_status === "verified" ? "Changing legal details may require re-verification by an administrator." : undefined} /><CardBody>
@@ -56,30 +57,31 @@ function Editor({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
           setErr(null);
           const phoneErr = validatePhoneNumber(v.contact_phone, false);
           if (phoneErr) { setErr(phoneErr); return; }
+          if (v.established_date && v.established_date > new Date().toISOString().slice(0,10)) { setErr("Established date cannot be in the future"); return; }
           save.mutate();
         }}>
           {err && <Alert tone="red">{err}</Alert>}
           {!canEdit && <Alert tone="blue">Your role can view but not edit the organization profile.</Alert>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" htmlFor="name"><Input id="name" disabled value={v.name || ""} /></Field>
-            <Field label="Type" htmlFor="org_type"><Select id="org_type" disabled value={v.org_type || ""}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
+            <Field label="Name" htmlFor="name"><Input id="name" disabled value={val("name")} /></Field>
+            <Field label="Type" htmlFor="org_type"><Select id="org_type" disabled value={val("org_type")}>{ORG_TYPES.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select></Field>
             {t("industry", "Industry")}
-            <Field label="Company size" htmlFor="company_size"><Select id="company_size" disabled={!canEdit} value={v.company_size || ""} onChange={(e) => setV({ ...v, company_size: e.target.value })}><option value="">-</option>{["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"].map((x) => <option key={x}>{x}</option>)}</Select></Field>
+            <Field label="Company size" htmlFor="company_size"><Select id="company_size" disabled={!canEdit} value={val("company_size")} onChange={(e) => setV({ ...v, company_size: e.target.value })}><option value="">-</option>{["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"].map((x) => <option key={x}>{x}</option>)}</Select></Field>
             {t("registration_number", "Registration number")}{t("pan_vat_number", "PAN / VAT")}
-            {t("website", "Website", { type: "url" })}{t("established_date", "Established", { type: "date" })}
-            <Field label="Official email" htmlFor="official_email"><Input id="official_email" type="email" disabled value={v.official_email || ""} /></Field>
+            {t("website", "Website", { type: "url" })}{t("established_date", "Established", { type: "date", max: new Date().toISOString().slice(0,10) })}
+            <Field label="Official email" htmlFor="official_email"><Input id="official_email" type="email" disabled value={val("official_email")} /></Field>
             <Field label="Contact phone" htmlFor="contact_phone">
-              <PhoneInput id="contact_phone" disabled={!canEdit} value={v.contact_phone || ""} onChange={(val) => setV({ ...v, contact_phone: val })} defaultCountryName={v.country || "Nepal"} />
+              <PhoneInput id="contact_phone" disabled={!canEdit} value={val("contact_phone")} onChange={(val) => setV({ ...v, contact_phone: val })} defaultCountryName={val("country") || "Nepal"} />
             </Field>
-            <Field label="Address" htmlFor="address" required><Input id="address" disabled={!canEdit} value={v.address || ""} onChange={(e) => setV({ ...v, address: e.target.value })} /></Field>
-            <Field label="City" htmlFor="city" required><Input id="city" disabled={!canEdit} value={v.city || ""} onChange={(e) => setV({ ...v, city: e.target.value })} /></Field>
+            <Field label="Address" htmlFor="address" required><Input id="address" disabled={!canEdit} value={val("address")} onChange={(e) => setV({ ...v, address: e.target.value })} /></Field>
+            <Field label="City" htmlFor="city" required><Input id="city" disabled={!canEdit} value={val("city")} onChange={(e) => setV({ ...v, city: e.target.value })} /></Field>
             {t("province", "Province")}
             <Field label="Country" htmlFor="country" required>
-              <CountrySelect id="country" disabled={!canEdit} value={v.country || "Nepal"} onChange={(e) => setV({ ...v, country: e.target.value })} />
+              <CountrySelect id="country" disabled={!canEdit} value={val("country") || "Nepal"} onChange={(e) => setV({ ...v, country: e.target.value })} />
             </Field>
             {t("postal_code", "Postal code")}
           </div>
-          <Field label="Description" htmlFor="description" required><Textarea id="description" rows={5} disabled={!canEdit} value={v.description || ""} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
+          <Field label="Description" htmlFor="description" required><Textarea id="description" rows={5} disabled={!canEdit} value={val("description")} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
           <div className="grid gap-4 sm:grid-cols-3">
             {(["linkedin", "facebook", "twitter"] as const).map((k) => <Field key={k} label={label(k)} htmlFor={k}><Input id={k} type="url" disabled={!canEdit} value={social[k]} onChange={(e) => setSocial({ ...social, [k]: e.target.value })} placeholder="https://" /></Field>)}
           </div>

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, GraduationCap } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
-import { homeFor, type Me } from "@/lib/auth";
+import { homeFor, useMe, type Me } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput } from "@/components/ui/form";
 import { Alert, Card, Spinner } from "@/components/ui/misc";
@@ -26,17 +26,30 @@ function Login() {
   const router = useRouter();
   const sp = useSearchParams();
   const qc = useQueryClient();
+  const { data: me } = useMe();
   const [error, setError] = React.useState<string | null>(null);
   const roleParam = sp.get("as");
   const next = sp.get("next");
   const isAdminNext = Boolean(next && next.startsWith("/admin"));
 
+  React.useEffect(() => {
+    if (!me) return;
+    router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : homeFor(me));
+  }, [me, next, router]);
+
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<F>({ resolver: zodResolver(schema) });
   const onSubmit = async (v: F) => {
     setError(null);
     try {
-      const me = await api.post<Me>("/auth/login", v);
+      const me = await api.post<Me>("/auth/login", { ...v, ...(isAdminNext ? {} : { expected_role: roleParam }) });
       qc.setQueryData(["me"], me);
+      const actual = me.roles?.includes("provider") ? "provider" : me.roles?.includes("admin") ? "admin" : "student";
+      if (!isAdminNext && ((roleParam === "student" && actual !== "student") || (roleParam === "provider" && actual !== "provider"))) {
+        setError("Invalid credentials");
+        await api.post("/auth/logout").catch(() => undefined);
+        qc.setQueryData(["me"], null);
+        return;
+      }
       router.push(me.must_change_password ? "/change-password" : next && next.startsWith("/") && !next.startsWith("//") ? next : homeFor(me));
     } catch (e) {
       setError(errorMessage(e));

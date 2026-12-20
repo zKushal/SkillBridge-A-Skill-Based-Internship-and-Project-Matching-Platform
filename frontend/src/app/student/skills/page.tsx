@@ -60,9 +60,9 @@ export default function SkillsPage() {
                   <Td>{s.category || "—"}</Td>
                   <Td><Select className="h-8 w-36" value={s.proficiency} onChange={(e) => upd.mutate({ id: s.id, proficiency: e.target.value })} aria-label={`Proficiency for ${s.name}`}>{PROFICIENCIES.map((p) => <option key={p} value={p}>{label(p)}</option>)}</Select></Td>
                   <Td><Input className="h-8 w-20" type="number" min={0} max={50} step={0.5} defaultValue={s.years_experience ?? ""} aria-label={`Years for ${s.name}`}
-                    onBlur={(e) => { const v = e.target.value === "" ? null : Number(e.target.value); if (v !== s.years_experience) upd.mutate({ id: s.id, years_experience: v }); }} /></Td>
+                    onBlur={(e) => { const raw = e.target.value; const v = raw === "" ? null : Math.max(0, Number(raw)); if (v !== s.years_experience) upd.mutate({ id: s.id, years_experience: v }); }} /></Td>
                   <Td>{s.evidence.length ? <ul className="text-xs text-slate-600">{s.evidence.map((x) => <li key={x}>{x}</li>)}</ul> : <Badge tone="amber">self-reported</Badge>}</Td>
-                  <Td><Badge>{label(s.source)}</Badge></Td>
+                  <Td><Badge>{s.source === "cv_extracted" ? "CV / Resume" : label(s.source)}</Badge></Td>
                   <Td><Button size="icon" variant="ghost" aria-label={`Remove ${s.name}`} onClick={() => del.mutate(s.id)}><Trash2 /></Button></Td>
                 </tr>))}</tbody>
             </Table>

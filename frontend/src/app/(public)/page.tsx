@@ -40,13 +40,11 @@ export default function Landing() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-10">
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           {[
             ["Open opportunities", stats.data?.active_opportunities],
             ["Verified organizations", stats.data?.verified_organizations],
             ["Active students", stats.data?.students],
-            ["Open projects", stats.data?.projects],
-            ["Skills in taxonomy", stats.data?.skills_in_taxonomy],
           ].map(([k, v]) => (
             <Card key={String(k)} className="p-4 text-center">
               <div className="text-2xl font-bold text-slate-900">{stats.isLoading ? "…" : (v ?? "—")}</div>

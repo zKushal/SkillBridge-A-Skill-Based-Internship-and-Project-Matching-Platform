@@ -72,7 +72,13 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
     const have = new Set(skills.map((s) => s.name.toLowerCase()));
     setSkills([...skills, ...names.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ name, kind, importance: kind === "required" ? 4 : 2, min_proficiency: "", is_mandatory: false, source: "ai_confirmed" }))]);
   };
-  const t = (k: string, l: string, p: React.InputHTMLAttributes<HTMLInputElement> = {}, req = false) => <Field label={l} htmlFor={k} required={req}><Input id={k} value={String(v[k] ?? "")} onChange={(e) => set(k, e.target.value)} {...p} /></Field>;
+  const today = new Date().toISOString().slice(0, 10);
+  const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const t = (k: string, l: string, p: React.InputHTMLAttributes<HTMLInputElement> = {}, req = false) => <Field label={l} htmlFor={k} required={req}><Input id={k} value={String(v[k] ?? "")} {...p} onChange={(e) => {
+    const nv = e.target.value;
+    if (p.type === "number" && nv !== "" && Number(nv) < 0) return;
+    set(k, nv);
+  }} onKeyDown={p.type === "number" ? (e) => { if (["-", "e", "E", "+"].includes(e.key)) e.preventDefault(); } : undefined} /></Field>;
   const sel = (k: string, l: string, opts: string[], blank = false) => <Field label={l} htmlFor={k}><Select id={k} value={String(v[k] ?? "")} onChange={(e) => set(k, e.target.value)}>{blank && <option value="">—</option>}{opts.map((o) => <option key={o} value={o}>{label(o)}</option>)}</Select></Field>;
 
   return (
@@ -139,7 +145,7 @@ export function OpportunityForm({ orgId, initial, onSaved }: { orgId: string; in
           <CountrySelect id="country" includeEmpty value={String(v.country ?? "")} onChange={(e) => set("country", e.target.value)} />
         </Field>
         {t("duration", "Duration", { placeholder: "6 months" })}{t("duration_months", "Duration (months)", { type: "number", min: 0, step: 1 })}{t("working_hours", "Working hours")}
-        {t("start_date", "Start date", { type: "date" })}{t("application_deadline", "Application deadline", { type: "datetime-local" })}
+        {t("start_date", "Start date", { type: "date", min: today })}{t("application_deadline", "Application deadline", { type: "datetime-local", min: nowLocal })}
       </CardBody></Card>
 
       <Card><CardHeader title="Application" /><CardBody className="space-y-4">

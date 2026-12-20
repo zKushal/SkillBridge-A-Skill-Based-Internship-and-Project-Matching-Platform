@@ -12,7 +12,7 @@ import { Alert, Card, CardBody, CardHeader, EmptyState, ErrorState, Spinner } fr
 
 export type FieldDef = {
   name: string; label: string; type?: "text" | "textarea" | "number" | "date" | "select" | "checkbox" | "list" | "url" | "email";
-  options?: string[]; required?: boolean; hint?: string; placeholder?: string; full?: boolean;
+  options?: string[]; required?: boolean; hint?: string; placeholder?: string; full?: boolean; min?: string | number; max?: string | number; step?: string | number; maxLength?: number;
   /** convert stored item value to form value */
   from?: (item: Record<string, unknown>) => unknown;
 };
@@ -96,7 +96,16 @@ export function CrudForm({ fields, value, onChange, errors = {} }: { fields: Fie
           case "checkbox": return <div key={f.name} className={f.full ? "sm:col-span-2" : "flex items-end"}><Checkbox id={id} label={f.label} checked={Boolean(v)} onChange={(e) => set(f.name, e.target.checked)} />{errors[f.name] && <p className="mt-1 text-xs text-red-600" role="alert">{errors[f.name]}</p>}</div>;
           default: {
             const isYear = f.type === "number" && /year$/i.test(f.name);
-            control = <Input {...common} type={f.type === "list" ? "text" : f.type || "text"} min={f.type === "number" ? (isYear ? 1900 : 0) : undefined} step={f.type === "number" ? (isYear ? 1 : "any") : undefined} value={String(v ?? "")} onChange={(e) => set(f.name, e.target.value)} />;
+            const isDate = f.type === "date";
+            const today = new Date().toISOString().slice(0, 10);
+            const futureOnly = isDate && /available_from|deadline/i.test(f.name);
+            const min = f.type === "number" ? (isYear ? 1900 : 0) : isDate ? (futureOnly ? today : "1900-01-01") : undefined;
+            const max = isDate ? "2100-12-31" : undefined;
+            control = <Input {...common} type={isDate ? "date" : f.type === "list" ? "text" : f.type || "text"} min={min} max={max} step={f.type === "number" ? (isYear ? 1 : "any") : undefined} value={String(v ?? "")} onChange={(e) => {
+              const nv = e.target.value;
+              if (f.type === "number" && nv !== "" && Number(nv) < 0) return;
+              set(f.name, nv);
+            }} onKeyDown={f.type === "number" ? (e) => { if (["-", "e", "E", "+"].includes(e.key)) e.preventDefault(); } : undefined} />;
           }
         }
         return <Field key={f.name} label={f.label} htmlFor={id} required={f.required} error={errors[f.name]} hint={f.hint ?? (f.type === "list" ? "Comma separated" : undefined)} className={f.full || f.type === "textarea" ? "sm:col-span-2" : ""}>{control}</Field>;

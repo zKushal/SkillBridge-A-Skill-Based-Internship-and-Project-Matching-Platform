@@ -84,6 +84,7 @@ class ProviderRegister(_PasswordPair):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    expected_role: str | None = Field(default=None, pattern="^(student|provider|admin)$")
 
 
 class TokenIn(BaseModel):
